@@ -4,6 +4,8 @@
 //! another, and keeping them apart is what lets `build.rs` and the tests reuse
 //! the argument definitions without running the program.
 
+use std::ffi::OsString;
+
 use clap::{Parser, Subcommand};
 
 use crate::tags::Event;
@@ -29,6 +31,33 @@ pub enum Command {
     List {
         /// Only list the tasks of this event.
         event: Option<Event>,
+    },
+
+    /// Install the Git hooks.
+    ///
+    /// Hooks are installed for the current worktree when Git has a separate configuration for each one
+    /// (extensions.worktreeConfig), and for the whole repository otherwise. Existing hooks keep running.
+    Install {
+        /// Install for the whole repository, with all its worktrees.
+        #[arg(long)]
+        repo: bool,
+    },
+
+    /// Remove the Git hooks that `mh install` added.
+    Uninstall {
+        /// Remove from the whole repository rather than from the current worktree.
+        #[arg(long)]
+        repo: bool,
+    },
+
+    /// Run the tasks of an event. Called by the Git hooks.
+    #[command(hide = true)]
+    Run {
+        /// The event that Git triggered.
+        event: Event,
+        /// What Git passes to the hook.
+        #[arg(last = true)]
+        args: Vec<OsString>,
     },
 }
 

@@ -24,6 +24,9 @@ checks is a comment, and it will be violated.
    `an_environment_left_in_the_shell_is_ignored` in `tests/list.rs`.
 3. **Mise reads its own configuration.** Ask the `mise` executable, never parse
    `mise.toml`. Only `src/mise.rs` starts it.
+4. **mise-hooks only changes its own Git hooks.** It writes the `hook.mise-hooks-*`
+   sections of Git's configuration, and never the hooks directory, `core.hooksPath` or
+   another hook. Enforced by `existing_hooks_are_kept_and_still_run` in `tests/install.rs`.
 
 ## Layout
 
@@ -31,9 +34,11 @@ checks is a comment, and it will be violated.
 src/
 ├── main.rs     the mh binary, and the logic it runs
 ├── cli.rs      argument types only
+├── install.rs  `mh install` and `mh uninstall`
 ├── list.rs     `mh list`
 ├── discovery.rs the tasks that opt into hooks
 ├── mise.rs     the only module that starts Mise
+├── git.rs      the only module that starts Git
 ├── tags.rs     the hook tag contract: events and file policies
 └── error.rs    the binary's error type
 ```

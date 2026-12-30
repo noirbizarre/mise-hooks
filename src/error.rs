@@ -86,6 +86,60 @@ pub(crate) enum Error {
         reason: serde_json::Error,
     },
 
+    /// There is no `git` executable.
+    #[error("{} is not installed, or not in {}", command("git"), code("PATH"))]
+    #[diagnostic(
+        code(mise_hooks::git::not_found),
+        help("install it, then try again"),
+        url("https://git-scm.com/downloads")
+    )]
+    GitNotFound,
+
+    /// `git` exists but cannot be started.
+    #[error("{} could not be started: {reason}", command("git"))]
+    #[diagnostic(
+        code(mise_hooks::git::not_started),
+        help("check that {} works in this directory", command("git --version"))
+    )]
+    GitNotStarted {
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// Git is older than hooks declared in its configuration.
+    #[error("Git {found} does not support the hooks that mise-hooks installs")]
+    #[diagnostic(
+        code(mise_hooks::git::outdated),
+        help("update Git to {required} or later")
+    )]
+    GitOutdated {
+        /// The installed version.
+        found: String,
+        /// The first version that works.
+        required: String,
+    },
+
+    /// The current directory belongs to no repository.
+    #[error("this directory is not in a Git repository")]
+    #[diagnostic(
+        code(mise_hooks::git::not_a_repository),
+        help("go to a repository, or create one with {}", command("git init"))
+    )]
+    NotARepository,
+
+    /// Git reported an error, such as a configuration file it cannot write.
+    #[error("{} failed:\n{message}", miette_console::command(.command))]
+    #[diagnostic(
+        code(mise_hooks::git::failed),
+        help("fix the problem reported by Git, then try again")
+    )]
+    GitFailed {
+        /// The command line.
+        command: String,
+        /// What Git wrote on its standard error.
+        message: String,
+    },
+
     /// A `hook:` tag names no supported event.
     #[error("task {} has the unknown hook tag {}", identifier(.task), code(.tag))]
     #[diagnostic(

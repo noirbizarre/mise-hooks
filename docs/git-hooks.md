@@ -1,0 +1,69 @@
+# Git hooks
+
+Run `mh install` once in a clone to run the [tagged tasks](hook-tags.md) on the `pre-commit`, `commit-msg` and
+`pre-push` hooks:
+
+```console
+$ mh install
+Hooks for the whole repository:
+  pre-commit  installed
+  commit-msg  installed
+  pre-push    installed
+```
+
+> **Status:** the installed hooks do not run tasks yet. They display a message and let Git continue.
+> [Issue #4](https://github.com/noirbizarre/mise-hooks/issues/4) adds the execution.
+
+Git 2.54 or later is required, because it is the first version that runs hooks declared in its configuration.
+`mh install` stops with an error on an earlier version.
+
+## Existing hooks
+
+The hooks you already have keep running, whether they are scripts in `.git/hooks`, scripts in the directory set by
+`core.hooksPath`, or hooks that another tool declared in the Git configuration. `mh install` does not change them, and
+lists them so that you can find checks that run twice.
+
+Git runs the hooks from its configuration first, then the script. When one of them fails, Git stops the commit or the
+push.
+
+## Worktrees
+
+| Configuration of the repository | `mh install` | `mh install --repo` |
+|---|---|---|
+| `extensions.worktreeConfig` is enabled | Current worktree | All worktrees |
+| `extensions.worktreeConfig` is not enabled | All worktrees | All worktrees |
+
+From the root of a bare repository, both commands install the hooks for all worktrees.
+
+When hooks are installed for both the worktree and the repository, they run once, with the configuration of the
+worktree.
+
+## Install the hooks automatically
+
+A project can install the hooks with its tools, on each `mise install`. This also covers new worktrees, when Mise
+installs the tools in each of them:
+
+```toml
+[hooks]
+postinstall = ["mh install"]
+```
+
+`mh` must be available when Mise runs this command.
+
+## Update or remove the hooks
+
+- **Update:** run `mh install` again. It replaces the hooks from an earlier version of mise-hooks and does not create
+  duplicates.
+- **Disable one hook:** run `git config hook.mise-hooks-pre-push.enabled false`. In a repository that has
+  `extensions.worktreeConfig` enabled, add `--worktree` to only disable it there. `mh install` keeps this setting.
+- **Remove:** run `mh uninstall`, or `mh uninstall --repo` for hooks installed with `--repo`. It only removes the
+  sections of the Git configuration named `hook.mise-hooks-*`.
+
+## Troubleshooting
+
+- **`mh: not found` during a commit:** the hook first uses the path of the `mh` executable that installed it, then searches
+  `PATH`. This error means that both are missing. Install mise-hooks again, then run `mh install`. To remove the hooks
+  without `mh`, run `git config --remove-section hook.mise-hooks-pre-commit`, and do the same for `commit-msg` and
+  `pre-push`.
+- **Hooks do not run in a graphical Git client:** the client may include its own version of Git. Versions earlier than
+  2.54 ignore these hooks without an error.
