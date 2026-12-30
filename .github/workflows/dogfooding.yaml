@@ -29,8 +29,6 @@ jobs:
         with:
           components: rustfmt
       - uses: jdx/mise-action@v5
-        with:
-          mise_env: hooks
 
       - name: Run the tasks of the pre-commit hook
         run: mise run --continue-on-error --tag hook:pre-commit

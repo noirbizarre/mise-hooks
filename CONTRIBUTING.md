@@ -220,13 +220,13 @@ Commitizen still validates commit messages on `commit-msg`.
 ### Checks as Mise tasks
 
 This repository also uses mise-hooks for its own checks. The tasks tagged `hook:pre-commit` and `hook:commit-msg` in
-`mise.toml` and `mise.hooks.toml` reproduce the checks of `prek.toml`. Both run in CI until the tasks replace prek, so
+`mise.toml` reproduce the checks of `prek.toml`. Both run in CI until the tasks replace prek, so
 change them together. JSON syntax has no task, because the repository has no JSON file.
 
 To check the whole repository, as the `Lint (Mise tasks)` CI job does:
 
 ```bash
-mise --env hooks run --continue-on-error --tag hook:pre-commit
+mise run --continue-on-error --tag hook:pre-commit
 ```
 
 To run the tasks on your commits, beside prek:

@@ -58,8 +58,8 @@ src/
 tools through `mise run example`, which `mise run test` leaves out because it downloads them.
 Run `mise run demo` to record `docs/images/demo.gif` again when the output of `mh` changes.
 
-`mise.toml` and `mise.hooks.toml` tag the checks of this repository, which runs mise-hooks
-beside prek. A check changed in `prek.toml` changes there too. See CONTRIBUTING.md.
+The tags in `mise.toml` select the checks of this repository, which runs mise-hooks beside prek. A check changed in
+`prek.toml` changes there too. See CONTRIBUTING.md.
 
 There is no library crate: nothing here is a public API. Move logic into
 modules of the binary, not into a `lib.rs`.

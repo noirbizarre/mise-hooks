@@ -31,7 +31,8 @@ jobs:
         if: ${{ !cancelled() }}
 ```
 
-- `mise_env: hooks` activates the environment that hooks use, with the tools and tasks of `mise.hooks.toml`.
+- `mise_env: hooks` activates the environment that hooks use. A project without a `mise.hooks.toml` file does not need
+  it.
 - `mise run` fails when a task fails. With `--continue-on-error`, the other tasks still run, so that one CI run shows
   every problem.
 - `git diff --exit-code` fails when a task modified a file. A formatter such as `ruff format` succeeds after it corrects
