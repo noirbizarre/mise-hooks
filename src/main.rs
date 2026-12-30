@@ -9,6 +9,7 @@ use miette::MietteHandlerOpts;
 
 mod cli;
 mod error;
+mod tags;
 
 use cli::{Cli, Command};
 use error::Result;
