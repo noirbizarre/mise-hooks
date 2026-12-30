@@ -100,6 +100,87 @@ The `mise-hooks` package installs the `mh` executable.
 From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on your
 staged files without a commit, and `mh uninstall` to remove the hooks.
 
+## Recipes
+
+Copy these tasks to replace the hooks that [pre-commit](https://github.com/pre-commit/pre-commit-hooks) and
+[prek](https://prek.j178.dev/builtin/) provide. Each task also runs with `mise run`, and [in CI](docs/ci.md).
+
+**`trailing-whitespace`, `mixed-line-ending`:** [editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker)
+corrects the files, according to the `.editorconfig` file of the project. It also adds a missing newline at the end of a
+file.
+
+```toml
+[tasks.editorconfig]
+run = "editorconfig-checker -fix"
+tools = { editorconfig-checker = "latest" }
+tags = ["hook:pre-commit"]
+```
+
+**`end-of-file-fixer`:** use the previous task for a missing newline, and this one to find blank lines at the end of a file.
+
+```toml
+[tasks."check:blank-lines"]
+run = "! git diff --cached --check $(git hash-object -t tree /dev/null) | grep 'new blank line at EOF'"
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+**`check-merge-conflict`**
+
+```toml
+[tasks."check:conflicts"]
+run = "! git grep --cached -nE '^(<{7}|>{7})( |$)'"
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+**`check-added-large-files`:** this task checks all the tracked files. The limit is 500 KiB.
+
+```toml
+[tasks."check:large-files"]
+run = "git ls-files --format='%(objectsize) %(path)' | awk '$1 > 500 * 1024 { print; found = 1 } END { exit found }'"
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+**`check-toml`**
+
+```toml
+[tasks."lint:toml"]
+run = "tombi lint --offline"
+tools = { tombi = "latest" }
+sources = ["**/*.toml"]
+tags = ["hook:pre-commit"]
+```
+
+**`check-yaml`**
+
+```toml
+[tasks."lint:yaml"]
+run = "yamllint -d '{rules: {key-duplicates: enable}}' ."
+tools = { uv = "latest", "pypi:yamllint" = "latest" }
+sources = ["**/*.yml", "**/*.yaml"]
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+**`check-json`**
+
+```toml
+[tasks."lint:json"]
+run = "jq empty $(git ls-files '*.json')"
+tools = { jq = "latest" }
+sources = ["**/*.json"]
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+**`commitizen`**
+
+```toml
+[tasks."check:message"]
+run = 'cz check --allow-abort --commit-msg-file "$MH_COMMIT_MSG_FILE"'
+tools = { uv = "latest", "pypi:commitizen" = "latest" }
+tags = ["hook:commit-msg"]
+```
+
+The commands that contain `$`, `!` or `|` need a POSIX shell. On Windows, add `shell = "bash -c"` to these tasks.
+
 ## Documentation
 
 - [How it works](docs/how-it-works.md): what Mise does, what mise-hooks does, and where to declare tools

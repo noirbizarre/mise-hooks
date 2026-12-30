@@ -19,8 +19,9 @@ license = "MIT"
 description = "A lightweight version-control hooks adapter for Mise tasks"
 repository = "https://github.com/noirbizarre/mise-hooks"
 readme = "README.md"
-# The recording of the README, which crates.io loads from the repository.
-exclude = ["docs/images/", "docs/vhs/"]
+# The recording of the README, which crates.io loads from the repository, and
+# the lockfiles of the Python tools.
+exclude = ["docs/images/", "docs/vhs/", ".mise/"]
 keywords = ["mise", "git", "hooks", "pre-commit", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 

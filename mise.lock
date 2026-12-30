@@ -299,6 +299,21 @@ url = "https://github.com/j178/prek/releases/download/v0.6.2/prek-x86_64-pc-wind
 url_api = "https://api.github.com/repos/j178/prek/releases/assets/914211511"
 provenance = "github-attestations"
 
+[[tools."pypi:commitizen"]]
+version = "4.21.2"
+backend = "pypi:commitizen"
+specifiers = ["4.21.2"]
+uv = { path = ".mise/locks/pypi-commitizen/4.21.2~ae6c015b", digest = "sha256:e4f60a74232e6a2aca66a7a0475341307f955acfef6771738acfcabee0ee086f" }
+
+[tools."pypi:commitizen".options]
+with = '["emotional==0.6.1"]'
+
+[[tools."pypi:yamllint"]]
+version = "1.38.0"
+backend = "pypi:yamllint"
+specifiers = ["latest"]
+uv = { path = ".mise/locks/pypi-yamllint/1.38.0", digest = "sha256:ab4ca8d01280be3c17df1682cee2865844d5d13bd5fdd4a6b04cb25b752e319a" }
+
 [[tools.rumdl]]
 version = "0.4.5"
 backend = "aqua:rvben/rumdl"
