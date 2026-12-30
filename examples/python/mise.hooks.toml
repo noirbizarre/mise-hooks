@@ -1,0 +1,5 @@
+# Only active when mise-hooks runs tasks. Mise installs these tools the first
+# time a hook needs them.
+
+[tools]
+ruff = "latest"

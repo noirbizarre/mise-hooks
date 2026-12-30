@@ -54,6 +54,10 @@ src/
 └── error.rs    the binary's error type
 ```
 
+`examples/python` is documentation that CI runs: `tests/example.rs` checks it with its real
+tools through `mise run example`, which `mise run test` leaves out because it downloads them.
+Run `mise run demo` to record `docs/images/demo.gif` again when the output of `mh` changes.
+
 There is no library crate: nothing here is a public API. Move logic into
 modules of the binary, not into a `lib.rs`.
 

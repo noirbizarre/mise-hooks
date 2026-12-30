@@ -18,7 +18,13 @@
 
 ---
 
-Use your [mise](https://mise.jdx.dev/) tasks as version-control hooks.
+Declare each check once, as a [Mise](https://mise.jdx.dev/) task, and run it on your Git hooks. mise-hooks finds the tasks
+that you tagged, passes them the files of the commit, and lets Mise manage the tools and the execution.
+
+<p align="center">
+  <img src="docs/images/demo.gif" width="800"
+    alt="mh lists the tasks of a Python project and installs the Git hooks. A commit stops on an unused import, then succeeds once the import is removed.">
+</p>
 
 > **Status:** early development. Commands and tags can still change.
 
@@ -46,46 +52,60 @@ Or download a binary for your platform from the
 
 The `mise-hooks` package installs the `mh` executable.
 
-Tag the [Mise tasks](https://mise.jdx.dev/tasks/) to run on a Git hook:
+1. Tag the tasks to run on Git hooks, in `mise.toml`:
 
-```toml
-[tasks.lint]
-run = "ruff check"
-sources = ["src/**/*.py"]
-tags = ["hook:pre-commit"]
+   ```toml
+   [tasks.format]
+   run = "ruff format"
+   sources = ["src/**/*.py"]
+   tags = ["hook:pre-commit"]
 
-[tasks.tests]
-run = "pytest"
-sources = ["src/**/*.py", "tests/**/*.py"]
-tags = ["hook:pre-push"]
-```
+   [tasks.lint]
+   run = "ruff check"
+   wait_for = "format"
+   sources = ["src/**/*.py"]
+   tags = ["hook:pre-commit"]
 
-Check which tasks run on each hook, and the files they receive:
+   [tasks.tests]
+   run = "pytest"
+   sources = ["src/**/*.py", "tests/**/*.py"]
+   tags = ["hook:pre-push"]
+   ```
 
-```console
-$ mh list
-pre-commit
-  lint  staged files  src/**/*.py
+2. Declare the tools that only hooks need in `mise.hooks.toml`, if any:
 
-pre-push
-  tests  no files      src/**/*.py, tests/**/*.py
-```
+   ```toml
+   [tools]
+   ruff = "latest"
+   ```
 
-`mh ls` is a shorter form, and `mh list pre-commit` only shows one hook.
+3. Check which tasks run on each hook, and the files they receive:
 
-Then install the hooks in the repository. The hooks you already have keep running:
+   ```console
+   $ mh list
+   pre-commit
+     format  staged files  src/**/*.py
+     lint    staged files  src/**/*.py
 
-```bash
-mh install
-```
+   pre-push
+     tests  no files      src/**/*.py, tests/**/*.py
+   ```
 
-From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on
-your staged files without a commit.
+4. Install the hooks. The hooks you already have keep running:
 
-`mh uninstall` removes the hooks. Read [Git hooks](docs/git-hooks.md) for worktrees, failures, automatic
-installation and troubleshooting.
+   ```bash
+   mh install
+   ```
 
-Read [Hook tags](docs/hook-tags.md) for all the tags, and for the tasks and the configuration that hooks use.
+From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on your
+staged files without a commit, and `mh uninstall` to remove the hooks.
+
+## Documentation
+
+- [How it works](docs/how-it-works.md): what Mise does, what mise-hooks does, and the tools that only hooks need
+- [Hook tags](docs/hook-tags.md): all the tags, the patterns in `sources` and the information that tasks receive
+- [Git hooks](docs/git-hooks.md): worktrees, failures, automatic installation, limitations and troubleshooting
+- [Python example](examples/python): a complete project to copy
 
 ## Contributing
 
