@@ -20,7 +20,7 @@
 
 Use your [mise](https://mise.jdx.dev/) tasks as version-control hooks.
 
-> **Status:** early development. `mh` installs the Git hooks and lists their tasks, but the hooks do not run the tasks yet.
+> **Status:** early development. Commands and tags can still change.
 
 ## Installation
 
@@ -79,8 +79,11 @@ Then install the hooks in the repository. The hooks you already have keep runnin
 mh install
 ```
 
-`mh uninstall` removes them. Read [Git hooks](docs/git-hooks.md) for worktrees, automatic installation and
-troubleshooting.
+From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on
+your staged files without a commit.
+
+`mh uninstall` removes the hooks. Read [Git hooks](docs/git-hooks.md) for worktrees, failures, automatic
+installation and troubleshooting.
 
 Read [Hook tags](docs/hook-tags.md) for all the tags, and for the tasks and the configuration that hooks use.
 

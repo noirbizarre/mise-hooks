@@ -10,10 +10,6 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit"]
 ```
 
-> **Status:** `mh list` validates these tags and shows the tasks of each hook, but hooks do not run them yet.
-> The file rules below define the behavior that
-> [issue #4](https://github.com/noirbizarre/mise-hooks/issues/4) implements.
-
 ## Where tasks come from
 
 Run `mh list` to view the tasks of each hook. It requires Mise 2026.11.2 or later, the first version with task tags.
@@ -36,8 +32,8 @@ A task can subscribe to several events.
 | `hook:pre-push` | `pre-push` | `none` | Always |
 
 `commit-msg` and `pre-push` tasks run even when `sources` is declared, because these events have no list of
-changed files to compare with `sources`. The path of the commit message file is part of the event, not a file
-argument selected by these tags.
+changed files to compare with `sources`. Mise still skips a `pre-push` task that has `sources` when none of them changed
+since the last time the task succeeded.
 
 ## File tags
 
@@ -57,6 +53,23 @@ sources = ["src/**/*.py"]
 # Check every source file as soon as one of them is staged.
 tags = ["hook:pre-commit", "hook:files:all"]
 ```
+
+## Paths and patterns
+
+Paths are relative to the directory in which the task runs (`dir`), which is the root of the project by default.
+
+`sources` uses the [syntax of Mise](https://mise.jdx.dev/tasks/task-configuration.html#sources). A pattern without `**`
+does not search subdirectories:
+
+| Pattern | Matches `a.py` | Matches `src/a.py` |
+|---|---|---|
+| `*.py` | Yes | No |
+| `**/*.py` | Yes | Yes |
+| `src` | No | No |
+| `src/**` | No | Yes |
+
+An exclusion without a directory, such as `!*.log`, applies to all subdirectories. A pattern cannot contain `..` inside
+braces: write `["../a/*", "../b/*"]` instead of `["{../a,../b}/*"]`.
 
 ## How files are matched
 
@@ -88,3 +101,26 @@ the command, even when the task belongs to another hook:
 
 Repeating the same tag is allowed, because Mise adds the tags of a task template to those of the task that extends it.
 Tags are case-sensitive, and tags that do not start with `hook:` are ignored.
+
+## Information about the event
+
+Tasks read information about the event in environment variables:
+
+| Variable | Event | Value |
+|---|---|---|
+| `MH_EVENT` | All | `pre-commit`, `commit-msg` or `pre-push` |
+| `MH_COMMIT_MSG_FILE` | `commit-msg` | Path of the file that contains the commit message |
+| `MH_PUSH_REMOTE` | `pre-push` | Name of the remote, or its URL when it has no name |
+| `MH_PUSH_URL` | `pre-push` | URL of the remote |
+| `MH_PUSH_REFS_FILE` | `pre-push` | Path of a file with one line per ref to push |
+
+```toml
+[tasks.message]
+run = "commitlint --edit $MH_COMMIT_MSG_FILE"
+tags = ["hook:commit-msg"]
+```
+
+Each line of `MH_PUSH_REFS_FILE` has the
+[format that Git defines](https://git-scm.com/docs/githooks#_pre_push): local ref, local object name, remote ref and
+remote object name. The file is deleted when the tasks end. It replaces the standard input of the Git hook, which Mise
+does not connect to tasks that run in parallel.

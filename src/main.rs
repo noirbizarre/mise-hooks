@@ -9,11 +9,13 @@ use miette_console::ConsoleHandler;
 
 mod cli;
 mod discovery;
+mod dispatch;
 mod error;
 mod git;
 mod install;
 mod list;
 mod mise;
+mod sources;
 mod tags;
 
 use cli::{Cli, Command};
@@ -24,19 +26,14 @@ fn main() -> ExitCode {
     install_report_handler(verbose);
 
     let result = match args.command {
-        Command::List { event } => list::run(event),
-        Command::Install { repo } => install::install(repo),
-        Command::Uninstall { repo } => install::uninstall(repo),
-        // Until the dispatcher lands (issue #4), installed hooks let Git
-        // continue, but say so: a silent success would pass for a check.
-        Command::Run { event, .. } => {
-            eprintln!("mh does not run the tasks of {event} yet.");
-            Ok(())
-        }
+        Command::List { event } => list::run(event).map(|()| ExitCode::SUCCESS),
+        Command::Install { repo } => install::install(repo).map(|()| ExitCode::SUCCESS),
+        Command::Uninstall { repo } => install::uninstall(repo).map(|()| ExitCode::SUCCESS),
+        Command::Run { event, args } => dispatch::run(event, &args),
     };
 
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             // Rendered here rather than returned as `miette::Result`, so the
             // exit code is chosen explicitly instead of inherited from

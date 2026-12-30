@@ -3,8 +3,10 @@
 //! Mise resolves its own configuration: files, precedence, templates and trust.
 //! This module asks it for the result, and never reads a `mise.toml`.
 
+use std::ffi::OsString;
 use std::io;
-use std::process::Command;
+use std::path::PathBuf;
+use std::process::{Command, ExitCode};
 
 use serde::Deserialize;
 
@@ -22,6 +24,8 @@ pub(crate) struct Task {
     pub(crate) name: String,
     pub(crate) tags: Vec<String>,
     pub(crate) sources: Vec<String>,
+    /// Where the task runs, and where its sources start from.
+    pub(crate) dir: PathBuf,
 }
 
 /// The fields read from `mise tasks ls --json`. Mise adds fields regularly, so
@@ -33,6 +37,9 @@ struct RawTask {
     tags: Option<Vec<String>>,
     #[serde(default)]
     sources: Vec<String>,
+    /// Empty when absent, which is the project itself.
+    #[serde(default)]
+    dir: PathBuf,
 }
 
 /// List the project's tasks in the hooks environment.
@@ -47,10 +54,7 @@ pub(crate) fn tasks() -> Result<Vec<Task>> {
         // Hooks depend on the project alone, so a team shares the same ones.
         .arg("--no-global")
         .output()
-        .map_err(|reason| match reason.kind() {
-            io::ErrorKind::NotFound => Error::MiseNotFound,
-            _ => Error::MiseNotStarted { reason },
-        })?;
+        .map_err(not_started)?;
 
     if !output.status.success() {
         let message = String::from_utf8_lossy(&output.stderr);
@@ -66,6 +70,62 @@ pub(crate) fn tasks() -> Result<Vec<Task>> {
     parse(&output.stdout)
 }
 
+/// What Mise expects between two tasks.
+pub(crate) const SEPARATOR: &str = ":::";
+
+/// One task to run, with its arguments.
+#[derive(Debug)]
+pub(crate) struct Invocation<'a> {
+    pub(crate) task: &'a str,
+    pub(crate) args: Vec<String>,
+}
+
+/// Run the tasks, and return the exit code of Mise.
+///
+/// One call for all of them: Mise orders them, shares their dependencies and
+/// runs them in parallel.
+pub(crate) fn run(
+    tasks: &[Invocation],
+    force: bool,
+    variables: &[(&str, Option<OsString>)],
+) -> Result<ExitCode> {
+    let mut command = Command::new("mise");
+    command
+        .args(["--env", ENVIRONMENT, "run"])
+        // One commit attempt shows every problem, not only the first.
+        .arg("--continue-on-error");
+    if force {
+        command.arg("--force");
+    }
+    for (index, task) in tasks.iter().enumerate() {
+        if index > 0 {
+            command.arg(SEPARATOR);
+        }
+        command.arg(task.task).args(&task.args);
+    }
+    for (name, value) in variables {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+
+    let status = command.status().map_err(not_started)?;
+    // No code means that a signal stopped Mise.
+    let code = status.code().and_then(|code| u8::try_from(code).ok());
+    Ok(match code {
+        Some(code) => ExitCode::from(code),
+        None => ExitCode::FAILURE,
+    })
+}
+
+fn not_started(reason: io::Error) -> Error {
+    match reason.kind() {
+        io::ErrorKind::NotFound => Error::MiseNotFound,
+        _ => Error::MiseNotStarted { reason },
+    }
+}
+
 fn parse(json: &[u8]) -> Result<Vec<Task>> {
     let tasks: Vec<RawTask> =
         serde_json::from_slice(json).map_err(|reason| Error::MiseOutput { reason })?;
@@ -79,6 +139,7 @@ fn parse(json: &[u8]) -> Result<Vec<Task>> {
                 // hooks, and every check would be skipped in silence.
                 tags: task.tags.ok_or(Error::MiseOutdated)?,
                 sources: task.sources,
+                dir: task.dir,
             })
         })
         .collect()
@@ -91,9 +152,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_task_keeps_its_name_tags_and_sources() {
+    fn a_task_keeps_the_metadata_that_hooks_need() {
         let json =
-            br#"[{"name": "lint", "tags": ["hook:pre-commit"], "sources": ["src/*"], "new": 1}]"#;
+            br#"[{"name": "lint", "tags": ["hook:pre-commit"], "sources": ["src/*"], "dir": "/repo", "new": 1}]"#;
 
         assert_eq!(
             parse(json).unwrap(),
@@ -101,13 +162,14 @@ mod tests {
                 name: "lint".to_owned(),
                 tags: vec!["hook:pre-commit".to_owned()],
                 sources: vec!["src/*".to_owned()],
+                dir: PathBuf::from("/repo"),
             }]
         );
     }
 
     #[test]
     fn a_mise_without_task_tags_is_reported_as_outdated() {
-        let error = parse(br#"[{"name": "lint", "sources": []}]"#).unwrap_err();
+        let error = parse(br#"[{"name": "lint", "sources": [], "dir": "/repo"}]"#).unwrap_err();
 
         assert!(matches!(error, Error::MiseOutdated), "{error}");
     }

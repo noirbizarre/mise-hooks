@@ -11,11 +11,24 @@ Hooks for the whole repository:
   pre-push    installed
 ```
 
-> **Status:** the installed hooks do not run tasks yet. They display a message and let Git continue.
-> [Issue #4](https://github.com/noirbizarre/mise-hooks/issues/4) adds the execution.
-
 Git 2.54 or later is required, because it is the first version that runs hooks declared in its configuration.
 `mh install` stops with an error on an earlier version.
+
+## When a task fails
+
+All the tasks of the event run, even after one fails, so that one attempt shows every problem. Git then stops the commit
+or the push. Mise decides the order of the tasks, runs their dependencies and runs independent tasks in parallel.
+
+Run `mh run pre-commit` to run the same tasks on the staged files without a commit.
+
+To commit or push without any hook, use the `--no-verify` option of Git.
+
+## When a task modifies a staged file
+
+A formatter changes the file on disk, but the commit contains the version that was staged. The commit therefore stops,
+and `mh` lists the modified files. Review the changes, run `git add`, then commit again.
+
+The commit does not stop when the task stages its own changes with `git add`.
 
 ## Existing hooks
 
@@ -58,6 +71,17 @@ postinstall = ["mh install"]
   `extensions.worktreeConfig` enabled, add `--worktree` to only disable it there. `mh install` keeps this setting.
 - **Remove:** run `mh uninstall`, or `mh uninstall --repo` for hooks installed with `--repo`. It only removes the
   sections of the Git configuration named `hook.mise-hooks-*`.
+
+## Limitations
+
+- **Partly staged files:** tasks read the version on disk, not the staged version. A problem in changes that are not staged
+  can stop the commit, and a problem that these changes correct is not found.
+  [Issue #7](https://github.com/noirbizarre/mise-hooks/issues/7) proposes isolated copies.
+- **Commits with thousands of files:** a task that receives files fails with `Argument list too long` when their paths exceed
+  the limit of the operating system. Use `hook:files:none` for this task, or read
+  [issue #15](https://github.com/noirbizarre/mise-hooks/issues/15).
+- **File names that are not valid UTF-8:** `mh` stops with an error when a task must receive such a file, because Mise would
+  change its name.
 
 ## Troubleshooting
 
