@@ -4,19 +4,20 @@
 //! two things the user does not already know: what specifically failed, and
 //! what to do about it.
 
-// Private to the binary: nothing outside this crate can name `Error`, so the
-// placeholder variant below is never constructed until the project grows a real
-// failure path, and `-D warnings` would otherwise reject it. Delete this once
-// the variants are used.
-#![allow(dead_code)]
-
 use miette::Diagnostic;
+use miette_console::{Marked, code, command, identifier};
 use thiserror::Error;
 
+use crate::mise::{ENVIRONMENT, MINIMUM_VERSION};
 use crate::tags::{Event, FilePolicy};
 
 /// The crate's result type.
 pub(crate) type Result<T> = std::result::Result<T, Error>;
+
+/// The tag that selects `policy`.
+fn files_tag(policy: FilePolicy) -> Marked {
+    code(format!("hook:files:{policy}"))
+}
 
 /// Everything that can go wrong.
 ///
@@ -25,24 +26,79 @@ pub(crate) type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Error, Diagnostic)]
 #[non_exhaustive]
 pub(crate) enum Error {
-    /// Reading or writing a file failed.
-    #[error("failed to access `{path}`")]
-    #[diagnostic(code(mise_hooks::error::io))]
-    Io {
-        /// The path that could not be accessed.
-        path: String,
+    /// There is no `mise` executable.
+    #[error("{} is not installed, or not in {}", command("mise"), code("PATH"))]
+    #[diagnostic(
+        code(mise_hooks::mise::not_found),
+        help("install it, then try again"),
+        url("https://mise.jdx.dev/getting-started.html")
+    )]
+    MiseNotFound,
+
+    /// `mise` exists but cannot be started.
+    #[error("{} could not be started: {reason}", command("mise"))]
+    #[diagnostic(
+        code(mise_hooks::mise::not_started),
+        help("check that {} works in this directory", command("mise --version"))
+    )]
+    MiseNotStarted {
         /// Why.
-        #[source]
-        source: std::io::Error,
+        reason: std::io::Error,
+    },
+
+    /// Mise is older than task tags.
+    #[error("this version of Mise does not support task tags")]
+    #[diagnostic(
+        code(mise_hooks::mise::outdated),
+        help(
+            "update Mise to {MINIMUM_VERSION} or later, for example with {}",
+            command("mise self-update")
+        )
+    )]
+    MiseOutdated,
+
+    /// Mise reported an error, such as an invalid or untrusted file.
+    // Mise's own message is the useful part, so it is shown without `--verbose`.
+    #[error("Mise could not list the tasks of this project:\n{message}")]
+    #[diagnostic(
+        code(mise_hooks::mise::failed),
+        help(
+            "fix the problem, then check with {}",
+            command(format!("mise --env {ENVIRONMENT} tasks ls"))
+        )
+    )]
+    MiseFailed {
+        /// What Mise wrote on its standard error.
+        message: String,
+    },
+
+    /// Mise succeeded, but its output is not the expected JSON.
+    #[error("the task list from Mise could not be read: {reason}")]
+    #[diagnostic(
+        code(mise_hooks::mise::output),
+        help(
+            "check the output of {}",
+            command(format!("mise --env {ENVIRONMENT} tasks ls --json"))
+        )
+    )]
+    MiseOutput {
+        /// Why.
+        reason: serde_json::Error,
     },
 
     /// A `hook:` tag names no supported event.
-    #[error("task `{task}` has the unknown hook tag `{tag}`")]
+    #[error("task {} has the unknown hook tag {}", identifier(.task), code(.tag))]
     #[diagnostic(
         code(mise_hooks::tags::unknown_event),
         help(
-            "use `hook:pre-commit`, `hook:commit-msg` or `hook:pre-push`; \
-             to choose the files to pass, use `hook:files:staged`, `hook:files:all` or `hook:files:none`"
+            "use {}, {} or {}; \
+             to choose the files to pass, use {}, {} or {}",
+            code("hook:pre-commit"),
+            code("hook:commit-msg"),
+            code("hook:pre-push"),
+            code("hook:files:staged"),
+            code("hook:files:all"),
+            code("hook:files:none")
         )
     )]
     UnknownEvent {
@@ -53,10 +109,15 @@ pub(crate) enum Error {
     },
 
     /// A `hook:files:` tag names no supported policy.
-    #[error("task `{task}` has the unknown file tag `{tag}`")]
+    #[error("task {} has the unknown file tag {}", identifier(.task), code(.tag))]
     #[diagnostic(
         code(mise_hooks::tags::unknown_file_policy),
-        help("use `hook:files:staged`, `hook:files:all` or `hook:files:none`")
+        help(
+            "use {}, {} or {}",
+            code("hook:files:staged"),
+            code("hook:files:all"),
+            code("hook:files:none")
+        )
     )]
     UnknownFilePolicy {
         /// The task carrying the tag.
@@ -66,7 +127,7 @@ pub(crate) enum Error {
     },
 
     /// Two `hook:files:` tags disagree.
-    #[error("task `{task}` has both `hook:files:{first}` and `hook:files:{second}`")]
+    #[error("task {} has both {} and {}", identifier(.task), files_tag(*.first), files_tag(*.second))]
     #[diagnostic(
         code(mise_hooks::tags::conflicting_file_policies),
         help("keep only one of them; if the task extends a template, one may come from there")
@@ -81,12 +142,10 @@ pub(crate) enum Error {
     },
 
     /// A `hook:files:` tag on a task no event triggers.
-    #[error("task `{task}` has `hook:files:{policy}` but no hook event")]
+    #[error("task {} has {} but no hook event", identifier(.task), files_tag(*.policy))]
     #[diagnostic(
         code(mise_hooks::tags::file_policy_without_event),
-        help(
-            "add `hook:pre-commit`, `hook:commit-msg` or `hook:pre-push`, or remove `hook:files:{policy}`"
-        )
+        help("add {}, {} or {}, or remove {}", code("hook:pre-commit"), code("hook:commit-msg"), code("hook:pre-push"), files_tag(*policy))
     )]
     FilePolicyWithoutEvent {
         /// The task carrying the tag.
@@ -96,10 +155,13 @@ pub(crate) enum Error {
     },
 
     /// A tag tries to filter files.
-    #[error("task `{task}` filters files with the tag `{tag}`")]
+    #[error("task {} filters files with the tag {}", identifier(.task), code(.tag))]
     #[diagnostic(
         code(mise_hooks::tags::source_tag),
-        help("remove the tag and declare the patterns in the task's `sources`")
+        help(
+            "remove the tag and declare the patterns in the task's {}",
+            code("sources")
+        )
     )]
     SourceTag {
         /// The task carrying the tag.
@@ -109,12 +171,15 @@ pub(crate) enum Error {
     },
 
     /// `hook:files:staged` on an event that is not about staged files.
-    #[error("task `{task}` asks for staged files, which `{event}` does not provide")]
+    #[error("task {} asks for staged files, which {} does not provide", identifier(.task), code(.event))]
     #[diagnostic(
         code(mise_hooks::tags::staged_files_unavailable),
         help(
-            "remove `hook:files:staged`: `pre-commit` already passes staged files by default, \
-             and `{event}` passes none"
+            "remove {}: {} already passes staged files by default, \
+             and {} passes none",
+            code("hook:files:staged"),
+            code("pre-commit"),
+            code(event)
         )
     )]
     StagedFilesUnavailable {

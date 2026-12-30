@@ -20,9 +20,11 @@
 
 Use your [mise](https://mise.jdx.dev/) tasks as version-control hooks.
 
-> **Status:** early development. The command-line interface is a skeleton and does not run hooks yet.
+> **Status:** early development. `mh` lists the tasks that hooks will run, but does not run them yet.
 
 ## Installation
+
+Install [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later, then `mise-hooks`:
 
 ```bash
 cargo install --locked mise-hooks
@@ -41,14 +43,36 @@ Or download a binary for your platform from the
 
 ## Usage
 
-The `mise-hooks` package installs the `mh` executable:
+The `mise-hooks` package installs the `mh` executable.
 
-```bash
-mh --help
+Tag the [Mise tasks](https://mise.jdx.dev/tasks/) to run on a Git hook:
+
+```toml
+[tasks.lint]
+run = "ruff check"
+sources = ["src/**/*.py"]
+tags = ["hook:pre-commit"]
+
+[tasks.tests]
+run = "pytest"
+sources = ["src/**/*.py", "tests/**/*.py"]
+tags = ["hook:pre-push"]
 ```
 
-Tags select the tasks to run on each hook, and the files they receive:
-read [Hook tags](docs/hook-tags.md).
+Then check which tasks run on each hook, and the files they receive:
+
+```console
+$ mh list
+pre-commit
+  lint  staged files  src/**/*.py
+
+pre-push
+  tests  no files      src/**/*.py, tests/**/*.py
+```
+
+`mh ls` is a shorter form, and `mh list pre-commit` only shows one hook.
+
+Read [Hook tags](docs/hook-tags.md) for all the tags, and for the tasks and the configuration that hooks use.
 
 ## Contributing
 

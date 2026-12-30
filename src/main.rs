@@ -5,22 +5,24 @@
 use std::process::ExitCode;
 
 use clap::Parser;
-use miette::MietteHandlerOpts;
+use miette_console::ConsoleHandler;
 
 mod cli;
+mod discovery;
 mod error;
+mod list;
+mod mise;
 mod tags;
 
 use cli::{Cli, Command};
-use error::Result;
 
 fn main() -> ExitCode {
     let args = Cli::parse();
     let verbose = args.verbose > 0 || std::env::var_os("RUST_BACKTRACE").is_some();
-    install_miette_hook(verbose);
+    install_report_handler(verbose);
 
     let result = match args.command {
-        Command::Run => run(),
+        Command::List { event } => list::run(event),
     };
 
     match result {
@@ -35,39 +37,14 @@ fn main() -> ExitCode {
     }
 }
 
-/// Run the thing.
-///
-/// Private: this crate has no library, so the logic lives beside `main` and
-/// nothing outside the binary can call it.
-fn run() -> Result<()> {
-    Ok(())
-}
-
-/// Install miette's diagnostic handler.
+/// Install the handler that renders errors.
 ///
 /// `--verbose` (or `RUST_BACKTRACE`, so a bug report already carries it)
 /// prints the full cause chain; otherwise only the primary diagnostic
 /// shows, since a source error the user did not ask for is noise more
-/// often than it is the answer. Colour is left to miette's own
-/// auto-detection so `NO_COLOR`/`TERM=dumb` still produce plain output.
-fn install_miette_hook(verbose: bool) {
-    let _ = miette::set_hook(Box::new(move |_| {
-        let opts = MietteHandlerOpts::new();
-        let opts = if verbose {
-            opts.with_cause_chain()
-        } else {
-            opts.without_cause_chain()
-        };
-        Box::new(opts.build())
-    }));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn running_with_nothing_to_do_succeeds() {
-        assert!(run().is_ok());
-    }
+/// often than it is the answer. Colour is left to the handler's own
+/// auto-detection so `NO_COLOR` still produces plain output.
+fn install_report_handler(verbose: bool) {
+    // Only fails when a handler is already installed, which `main` rules out.
+    let _ = ConsoleHandler::builder().causes(verbose).build().install();
 }
