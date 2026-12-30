@@ -10,6 +10,8 @@ use miette_console::ConsoleHandler;
 mod cli;
 mod discovery;
 mod error;
+mod git;
+mod install;
 mod list;
 mod mise;
 mod tags;
@@ -23,6 +25,14 @@ fn main() -> ExitCode {
 
     let result = match args.command {
         Command::List { event } => list::run(event),
+        Command::Install { repo } => install::install(repo),
+        Command::Uninstall { repo } => install::uninstall(repo),
+        // Until the dispatcher lands (issue #4), installed hooks let Git
+        // continue, but say so: a silent success would pass for a check.
+        Command::Run { event, .. } => {
+            eprintln!("mh does not run the tasks of {event} yet.");
+            Ok(())
+        }
     };
 
     match result {

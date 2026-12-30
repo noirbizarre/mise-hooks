@@ -20,11 +20,12 @@
 
 Use your [mise](https://mise.jdx.dev/) tasks as version-control hooks.
 
-> **Status:** early development. `mh` lists the tasks that hooks will run, but does not run them yet.
+> **Status:** early development. `mh` installs the Git hooks and lists their tasks, but the hooks do not run the tasks yet.
 
 ## Installation
 
-Install [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later, then `mise-hooks`:
+Install [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later and
+[Git](https://git-scm.com/downloads) 2.54 or later, then `mise-hooks`:
 
 ```bash
 cargo install --locked mise-hooks
@@ -59,7 +60,7 @@ sources = ["src/**/*.py", "tests/**/*.py"]
 tags = ["hook:pre-push"]
 ```
 
-Then check which tasks run on each hook, and the files they receive:
+Check which tasks run on each hook, and the files they receive:
 
 ```console
 $ mh list
@@ -71,6 +72,15 @@ pre-push
 ```
 
 `mh ls` is a shorter form, and `mh list pre-commit` only shows one hook.
+
+Then install the hooks in the repository. The hooks you already have keep running:
+
+```bash
+mh install
+```
+
+`mh uninstall` removes them. Read [Git hooks](docs/git-hooks.md) for worktrees, automatic installation and
+troubleshooting.
 
 Read [Hook tags](docs/hook-tags.md) for all the tags, and for the tasks and the configuration that hooks use.
 
