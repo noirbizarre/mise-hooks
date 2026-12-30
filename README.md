@@ -45,6 +45,9 @@ Or download a binary for your platform from the
 mise-hooks --help
 ```
 
+Tags select the tasks to run on each hook, and the files they receive:
+read [Hook tags](docs/hook-tags.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

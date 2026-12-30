@@ -6,15 +6,19 @@ Notes for anyone — human or otherwise — changing this repository.
 
 A lightweight version-control hooks adapter for Mise tasks
 
-<!-- Replace this with the one paragraph that, if someone read only it, would -->
-<!-- stop them proposing the wrong thing. Then list the invariants below.     -->
+Teams already declare their checks as Mise tasks. mise-hooks runs those tasks on
+version-control events: Mise owns the tasks, their tools, dependencies, ordering
+and parallelism, and mise-hooks only connects events to them. It is not a task
+runner and has no task configuration of its own.
 
 ## Non-negotiable invariants
 
 Each of these should be enforced by a hook or a test. An invariant nothing
 checks is a comment, and it will be violated.
 
-<!-- 1. **...** — enforced by `tests/....rs`. -->
+1. **A task's `sources` is the only file filter.** Tags select events and the files
+   passed as arguments, never patterns. Enforced by the `source_filter` test case in
+   `src/tags.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md).
 
 ## Layout
 
@@ -22,6 +26,7 @@ checks is a comment, and it will be violated.
 src/
 ├── main.rs     the mise-hooks binary, and the logic it runs
 ├── cli.rs      argument types only
+├── tags.rs     the hook tag contract: events and file policies
 └── error.rs    the binary's error type
 ```
 
