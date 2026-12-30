@@ -218,5 +218,5 @@ description = "Record the demo of the README (needs ffmpeg and gifsicle)"
 depends = ["build"]
 # Only needed to record, so neither development nor CI installs them.
 # ffmpeg and gifsicle come from the system package manager.
-tools = { vhs = "2.0.1", ttyd = "1.7.7" }
+tools = { vhs = "2.0.1" }
 run = "bash docs/vhs/demo.sh"
