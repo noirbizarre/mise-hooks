@@ -55,8 +55,8 @@ several hook tasks share:
 ruff = "latest"
 ```
 
-Mise installs these tools the first time a hook needs them. To install them in advance, run `mise --env hooks
-install`. To run a hook task in this environment by hand, run `mise --env hooks run lint`.
+Mise installs these tools the first time a hook needs them. To install them in advance, run
+`mise --env hooks install`. To run a hook task in this environment by hand, run `mise --env hooks run lint`.
 
 Commit `mise.hooks.toml`, so that everyone has the same hooks. Some global gitignore files exclude `mise.*.toml`: if
 `git status` does not list the file, add `!mise.hooks.toml` to the `.gitignore` of the project.
