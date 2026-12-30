@@ -6,6 +6,8 @@
 
 use clap::{Parser, Subcommand};
 
+use crate::tags::Event;
+
 /// A lightweight version-control hooks adapter for Mise tasks
 #[derive(Debug, Parser)]
 #[command(name = "mh", version, about, long_about = None)]
@@ -22,8 +24,12 @@ pub struct Cli {
 /// The subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Do the thing.
-    Run,
+    /// List the tasks that run on hooks, and the files they receive.
+    #[command(visible_alias = "ls")]
+    List {
+        /// Only list the tasks of this event.
+        event: Option<Event>,
+    },
 }
 
 #[cfg(test)]

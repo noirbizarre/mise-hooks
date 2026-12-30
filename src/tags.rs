@@ -5,15 +5,10 @@
 //! filtering is absent on purpose: a task's `sources` is the only file filter.
 //! The contract is documented for users in `docs/hook-tags.md`.
 
-// Nothing calls the parser until task discovery (issue #2) lands. `expect`
-// rather than `allow`, so the build fails once this line is no longer needed.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "called by task discovery, issue #2")
-)]
-
 use std::collections::BTreeSet;
 use std::fmt;
+
+use clap::ValueEnum;
 
 use crate::error::{Error, Result};
 
@@ -21,10 +16,13 @@ use crate::error::{Error, Result};
 const PREFIX: &str = "hook:";
 
 /// A version-control event a task can subscribe to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Event {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+pub enum Event {
+    /// Before a commit is created.
     PreCommit,
+    /// When the commit message is written.
     CommitMsg,
+    /// Before commits are pushed.
     PrePush,
 }
 

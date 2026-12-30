@@ -94,9 +94,11 @@ strip = true
 
 [dependencies]
 # Errors & diagnostics. `thiserror` for typed errors inside the library,
-# `miette` to render them at the binary edge.
+# `miette` to describe them, `miette-console` to render them at the binary edge.
+# It replaces the `fancy` feature and shares its styles with the `console` output.
 thiserror = "2"
-miette = { version = "7", features = ["fancy"] }
+miette = "7"
+miette-console = "0.1"
 
 # CLI
 clap = { version = "4", features = ["derive", "env", "wrap_help"] }
