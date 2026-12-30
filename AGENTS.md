@@ -19,6 +19,11 @@ checks is a comment, and it will be violated.
 1. **A task's `sources` is the only file filter.** Tags select events and the files
    passed as arguments, never patterns. Enforced by the `source_filter` test case in
    `src/tags.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md).
+2. **Hooks only use the `hooks` environment of Mise.** `MISE_ENV` is ignored, so what
+   a hook runs does not depend on the user's shell. Enforced by
+   `an_environment_left_in_the_shell_is_ignored` in `tests/list.rs`.
+3. **Mise reads its own configuration.** Ask the `mise` executable, never parse
+   `mise.toml`. Only `src/mise.rs` starts it.
 
 ## Layout
 
@@ -26,6 +31,9 @@ checks is a comment, and it will be violated.
 src/
 ├── main.rs     the mh binary, and the logic it runs
 ├── cli.rs      argument types only
+├── list.rs     `mh list`
+├── discovery.rs the tasks that opt into hooks
+├── mise.rs     the only module that starts Mise
 ├── tags.rs     the hook tag contract: events and file policies
 └── error.rs    the binary's error type
 ```

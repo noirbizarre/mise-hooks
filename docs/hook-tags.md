@@ -10,9 +10,20 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit"]
 ```
 
-> **Status:** mise-hooks parses and validates these tags, but does not run tasks yet.
+> **Status:** `mh list` validates these tags and shows the tasks of each hook, but hooks do not run them yet.
 > The file rules below define the behavior that
 > [issue #4](https://github.com/noirbizarre/mise-hooks/issues/4) implements.
+
+## Where tasks come from
+
+Run `mh list` to view the tasks of each hook. It requires Mise 2026.11.2 or later, the first version with task tags.
+
+- **The `hooks` environment is always active, and it is the only one.** Declare the tools, variables and tasks that only
+  hooks need in `mise.hooks.toml`. The file is optional. The value of `MISE_ENV` is ignored, so an environment left
+  active in a terminal does not change what a hook runs.
+- **Hidden tasks are included.** Set `hide = true` to keep a hook task out of `mise tasks ls`.
+- **Global tasks are excluded.** Tasks from `~/.config/mise` do not run on hooks, so everyone who works on the project has
+  the same hooks.
 
 ## Event tags
 
@@ -63,7 +74,8 @@ tags = ["hook:pre-commit", "hook:files:all"]
 
 ## Invalid tags
 
-mise-hooks rejects these tags with an error that names the task and the correction:
+mise-hooks rejects these tags with an error that names the task and the correction. One invalid tag stops
+the command, even when the task belongs to another hook:
 
 | Tags | Correction |
 |---|---|
