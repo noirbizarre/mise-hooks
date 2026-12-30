@@ -50,12 +50,13 @@ pub enum Command {
         repo: bool,
     },
 
-    /// Run the tasks of an event. Called by the Git hooks.
-    #[command(hide = true)]
+    /// Run the tasks of an event, as its Git hook does.
+    ///
+    /// Git hooks call this command. Use it to test your tasks on the files that are staged.
     Run {
-        /// The event that Git triggered.
+        /// The event to run the tasks of.
         event: Event,
-        /// What Git passes to the hook.
+        /// What Git passes to the hook, such as the path of the commit message.
         #[arg(last = true)]
         args: Vec<OsString>,
     },

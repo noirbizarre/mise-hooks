@@ -1,6 +1,8 @@
 //! The only place that talks to Git.
 
+use std::ffi::OsStr;
 use std::io;
+use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use crate::error::{Error, Result};
@@ -119,6 +121,104 @@ pub(crate) fn hooks(event: Event) -> Result<Vec<String>> {
         .collect())
 }
 
+/// The root of the current worktree.
+pub(crate) fn worktree() -> Result<PathBuf> {
+    let output = succeed(&["rev-parse", "--show-toplevel"])?;
+    Ok(PathBuf::from(output.trim_end_matches(['\r', '\n'])))
+}
+
+/// A file that the commit adds, changes or deletes.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct StagedFile {
+    pub(crate) path: PathBuf,
+    pub(crate) deleted: bool,
+}
+
+/// The mode of a submodule, which is a commit and not a file.
+const SUBMODULE: &str = "160000";
+
+/// The files that differ between the last commit and the index.
+pub(crate) fn staged_files() -> Result<Vec<StagedFile>> {
+    let output = bytes(&[
+        "diff",
+        "--cached",
+        "--raw",
+        "-z",
+        // A rename is a deletion and an addition.
+        "--no-renames",
+        // Not left to the user's configuration.
+        "--no-relative",
+        "--no-ext-diff",
+    ])?;
+    Ok(parse_raw_diff(&output))
+}
+
+/// Parse `:<old mode> <new mode> <old id> <new id> <status>`, then the path.
+fn parse_raw_diff(output: &[u8]) -> Vec<StagedFile> {
+    let mut fields = output.split(|byte| *byte == 0);
+    let mut files = Vec::new();
+    while let (Some(change), Some(path)) = (fields.next(), fields.next()) {
+        let change = String::from_utf8_lossy(change);
+        let mut change = change.trim_start_matches(':').split(' ');
+        let (old_mode, new_mode) = (change.next(), change.next());
+        if [old_mode, new_mode].contains(&Some(SUBMODULE)) {
+            continue;
+        }
+        files.push(StagedFile {
+            path: path_from(path),
+            deleted: change.next_back() == Some("D"),
+        });
+    }
+    files
+}
+
+/// The files in the index, without submodules.
+pub(crate) fn tracked_files() -> Result<Vec<PathBuf>> {
+    let output = bytes(&["ls-files", "--stage", "-z"])?;
+    let mut files: Vec<_> = output
+        .split(|byte| *byte == 0)
+        // `<mode> <id> <stage>`, a tab, then the path.
+        .filter_map(|entry| {
+            let tab = entry.iter().position(|byte| *byte == b'\t')?;
+            let is_submodule = entry.starts_with(SUBMODULE.as_bytes());
+            (!is_submodule).then(|| path_from(&entry[tab + 1..]))
+        })
+        .collect();
+    // A file in conflict has one entry per version.
+    files.dedup();
+    Ok(files)
+}
+
+/// The files that differ between the index and the disk.
+pub(crate) fn unstaged_files() -> Result<Vec<PathBuf>> {
+    let output = bytes(&[
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-relative",
+        "--no-ext-diff",
+    ])?;
+    Ok(output
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(path_from)
+        .collect())
+}
+
+/// A path as Git writes it with `-z`: without quotes, in the bytes of the disk.
+#[cfg(unix)]
+fn path_from(bytes: &[u8]) -> PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(OsStr::from_bytes(bytes))
+}
+
+/// A path as Git writes it with `-z`: without quotes, and always in UTF-8.
+#[cfg(not(unix))]
+fn path_from(bytes: &[u8]) -> PathBuf {
+    PathBuf::from(OsStr::new(String::from_utf8_lossy(bytes).as_ref()))
+}
+
 /// Read the configuration. An absent key is an empty result, not an error.
 fn config(args: &[&str]) -> Result<String> {
     let args = [&["config"], args].concat();
@@ -131,6 +231,13 @@ fn config(args: &[&str]) -> Result<String> {
 
 fn succeed(args: &[&str]) -> Result<String> {
     check(args, &run(args)?)
+}
+
+/// Like [`succeed`], for output that holds paths, which may not be UTF-8.
+fn bytes(args: &[&str]) -> Result<Vec<u8>> {
+    let output = run(args)?;
+    check(args, &output)?;
+    Ok(output.stdout)
 }
 
 fn run(args: &[&str]) -> Result<Output> {
@@ -177,5 +284,26 @@ mod tests {
         #[case] expected: Option<(u32, u32)>,
     ) {
         assert_eq!(parse_version(version), expected);
+    }
+
+    #[test]
+    fn submodules_are_not_files_and_deletions_are_marked() {
+        let output = b":000000 100644 0000000 1111111 A\0a b\nc\0\
+            :100644 000000 1111111 0000000 D\0-gone\0\
+            :000000 160000 0000000 1111111 A\0module\0";
+
+        assert_eq!(
+            parse_raw_diff(output),
+            [
+                StagedFile {
+                    path: PathBuf::from("a b\nc"),
+                    deleted: false,
+                },
+                StagedFile {
+                    path: PathBuf::from("-gone"),
+                    deleted: true,
+                },
+            ]
+        );
     }
 }

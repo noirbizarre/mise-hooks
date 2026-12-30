@@ -1,18 +1,19 @@
 //! `mh install` and `mh uninstall`, against real Git repositories.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Output;
+mod common;
 
-use assert_cmd::Command;
+use std::fs;
+use std::path::PathBuf;
+
 use predicates::prelude::*;
 use predicates::str::contains;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tempfile::TempDir;
 
-/// What an installed hook prints until it runs tasks.
-const HOOK_RAN: &str = "mh does not run the tasks of pre-commit yet.";
+use common::{Sandbox, TASKS, script};
+
+/// What the task of `pre-commit` prints.
+const HOOK_RAN: &str = "ran pre-commit";
 
 const INSTALLED: &str = "\
 Hooks for the whole repository:
@@ -21,101 +22,22 @@ Hooks for the whole repository:
   pre-push    installed
 ";
 
-/// A temporary directory whose name has a space and a quote, because both are
-/// special to the shell that runs hooks.
-struct Sandbox(TempDir);
-
-impl Sandbox {
-    fn new() -> Self {
-        Self(TempDir::with_prefix("it's a repo ").unwrap())
-    }
-
-    /// A sandbox with a repository that has one commit.
-    fn with_repository() -> (Self, PathBuf) {
-        let sandbox = Self::new();
-        let repo = sandbox.path("repo");
-        fs::create_dir(&repo).unwrap();
-        sandbox.git(&repo, &["init", "--quiet"]);
-        sandbox.git(&repo, &["commit", "--quiet", "--allow-empty", "-m", "init"]);
-        (sandbox, repo)
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.0.path().join(name)
-    }
-
-    /// Isolate `command` from the developer's configuration, and from the
-    /// repository of a Git hook that would be running these tests.
-    fn isolate(&self, command: &mut Command, dir: &Path) {
-        for (name, _) in std::env::vars_os() {
-            if name.to_string_lossy().starts_with("GIT_") {
-                command.env_remove(name);
-            }
-        }
-        command
-            .current_dir(dir)
-            .env("GIT_CONFIG_GLOBAL", self.path("gitconfig"))
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "Test")
-            .env("GIT_AUTHOR_EMAIL", "test@example.com")
-            .env("GIT_COMMITTER_NAME", "Test")
-            .env("GIT_COMMITTER_EMAIL", "test@example.com")
-            .env("NO_COLOR", "1")
-            .env_remove("FORCE_COLOR")
-            .env_remove("CLICOLOR_FORCE");
-    }
-
-    fn mh(&self, dir: &Path, args: &[&str]) -> Command {
-        let mut command = Command::cargo_bin("mh").unwrap();
-        self.isolate(&mut command, dir);
-        command.args(args);
-        command
-    }
-
-    /// Run `mh`, which has to succeed, and return its output.
-    fn mh_ok(&self, dir: &Path, args: &[&str]) -> String {
-        let assert = self.mh(dir, args).assert().success();
-        String::from_utf8(assert.get_output().stdout.clone()).unwrap()
-    }
-
-    /// Run `git`, which has to succeed.
-    fn git(&self, dir: &Path, args: &[&str]) -> Output {
-        let mut command = Command::new("git");
-        self.isolate(&mut command, dir);
-        command.args(args).assert().success().get_output().clone()
-    }
-
-    /// Commit, and return what the hooks wrote.
-    fn commit(&self, dir: &Path) -> String {
-        let output = self.git(dir, &["commit", "--quiet", "--allow-empty", "-m", "test"]);
-        String::from_utf8(output.stderr).unwrap()
-    }
-
-    fn config(&self, dir: &Path) -> String {
-        let output = self.git(dir, &["config", "--local", "--list"]);
-        String::from_utf8(output.stdout).unwrap()
-    }
-}
-
-fn script(path: &Path, content: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, format!("#!/bin/sh\n{content}\n")).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+/// A repository whose tasks print the event they run for.
+fn repository() -> (Sandbox, PathBuf) {
+    let (sandbox, repo) = Sandbox::with_repository();
+    fs::write(repo.join("mise.toml"), TASKS).unwrap();
+    (sandbox, repo)
 }
 
 #[test]
 fn installed_hooks_run_on_every_event() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
 
     assert_eq!(sandbox.mh_ok(&repo, &["install"]), INSTALLED);
 
     let commit = sandbox.commit(&repo);
     assert!(commit.contains(HOOK_RAN), "{commit}");
-    assert!(commit.contains("tasks of commit-msg"), "{commit}");
+    assert!(commit.contains("ran commit-msg"), "{commit}");
 
     let remote = sandbox.path("remote.git");
     sandbox.git(
@@ -126,13 +48,49 @@ fn installed_hooks_run_on_every_event() {
         &repo,
         &["push", "--quiet", remote.to_str().unwrap(), "HEAD:main"],
     );
-    let push = String::from_utf8(push.stderr).unwrap();
-    assert!(push.contains("tasks of pre-push"), "{push}");
+    // Git leaves the output of this hook alone, unlike the others.
+    let push = String::from_utf8(push.stdout).unwrap();
+    assert!(push.contains("ran pre-push"), "{push}");
+}
+
+#[test]
+fn a_failing_task_stops_the_commit() {
+    let (sandbox, repo) = Sandbox::with_repository();
+    fs::write(
+        repo.join("mise.toml"),
+        "[tasks.lint]\nrun = 'exit 3'\ntags = ['hook:pre-commit', 'hook:files:none']\n",
+    )
+    .unwrap();
+    sandbox.mh_ok(&repo, &["install"]);
+
+    sandbox
+        .git_command(&repo, &["commit", "--allow-empty", "-m", "test"])
+        .assert()
+        .failure();
+}
+
+#[test]
+fn a_staged_file_reaches_its_task() {
+    let (sandbox, repo) = Sandbox::with_repository();
+    fs::write(
+        repo.join("mise.toml"),
+        "[tasks.lint]\nrun = 'echo checked'\nsources = ['src/*.txt']\ntags = 'hook:pre-commit'\n",
+    )
+    .unwrap();
+    sandbox.mh_ok(&repo, &["install"]);
+    fs::create_dir(repo.join("src")).unwrap();
+    fs::write(repo.join("src/a.txt"), "a").unwrap();
+    assert!(!sandbox.commit(&repo).contains("checked"));
+
+    sandbox.git(&repo, &["add", "src"]);
+
+    let commit = sandbox.commit(&repo);
+    assert!(commit.contains("checked src/a.txt"), "{commit}");
 }
 
 #[test]
 fn installing_twice_changes_nothing() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     sandbox.mh_ok(&repo, &["install"]);
     let before = sandbox.config(&repo);
 
@@ -145,7 +103,7 @@ fn installing_twice_changes_nothing() {
 
 #[test]
 fn an_earlier_installation_is_updated() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     sandbox.mh_ok(&repo, &["install"]);
     let expected = sandbox.config(&repo);
     sandbox.git(
@@ -161,7 +119,7 @@ fn an_earlier_installation_is_updated() {
 
 #[test]
 fn a_hook_disabled_by_the_user_stays_disabled() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     sandbox.mh_ok(&repo, &["install"]);
     sandbox.git(
         &repo,
@@ -181,7 +139,7 @@ fn existing_hooks_are_kept_and_still_run(
     #[case] directory: &str,
     #[case] hooks_path: Option<&str>,
 ) {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     if let Some(path) = hooks_path {
         sandbox.git(&repo, &["config", "core.hooksPath", path]);
     }
@@ -215,7 +173,7 @@ fn existing_hooks_are_kept_and_still_run(
 
 #[test]
 fn uninstalling_twice_is_not_an_error() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     sandbox.mh_ok(&repo, &["install"]);
 
     let first = sandbox.mh_ok(&repo, &["uninstall"]);
@@ -227,12 +185,13 @@ fn uninstalling_twice_is_not_an_error() {
 
 /// A repository with a second worktree, and separate configurations or not.
 fn with_worktrees(separate: bool) -> (Sandbox, PathBuf, PathBuf) {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     let linked = sandbox.path("linked");
     sandbox.git(
         &repo,
         &["worktree", "add", "--quiet", linked.to_str().unwrap()],
     );
+    fs::write(linked.join("mise.toml"), TASKS).unwrap();
     if separate {
         sandbox.git(&repo, &["config", "extensions.worktreeConfig", "true"]);
     }
@@ -279,7 +238,7 @@ fn hooks_in_both_scopes_run_once_and_are_removed_one_scope_at_a_time() {
 
 #[test]
 fn a_bare_repository_installs_for_its_worktrees() {
-    let (sandbox, repo) = Sandbox::with_repository();
+    let (sandbox, repo) = repository();
     let bare = sandbox.path("bare.git");
     sandbox.git(
         &repo,
@@ -291,6 +250,7 @@ fn a_bare_repository_installs_for_its_worktrees() {
         &bare,
         &["worktree", "add", "--quiet", linked.to_str().unwrap()],
     );
+    fs::write(linked.join("mise.toml"), TASKS).unwrap();
 
     assert_eq!(sandbox.mh_ok(&bare, &["install"]), INSTALLED);
 
@@ -307,12 +267,9 @@ fn a_directory_without_repository_is_an_error(#[case] name: &str) {
     let sandbox = Sandbox::new();
 
     sandbox
-        .mh(sandbox.0.path(), &[name])
+        .mh(sandbox.root(), &[name])
         // Otherwise a repository above the temporary directory would be found.
-        .env(
-            "GIT_CEILING_DIRECTORIES",
-            sandbox.0.path().parent().unwrap(),
-        )
+        .env("GIT_CEILING_DIRECTORIES", sandbox.root().parent().unwrap())
         .assert()
         .failure()
         .stderr(contains("mise_hooks::git::not_a_repository"));
@@ -323,8 +280,8 @@ fn a_missing_git_is_reported() {
     let sandbox = Sandbox::new();
 
     sandbox
-        .mh(sandbox.0.path(), &["install"])
-        .env("PATH", sandbox.0.path())
+        .mh(sandbox.root(), &["install"])
+        .env("PATH", sandbox.root())
         .assert()
         .failure()
         .stderr(contains("mise_hooks::git::not_found"));
@@ -338,8 +295,8 @@ fn a_git_that_ignores_configured_hooks_is_refused() {
     script(&sandbox.path("git"), "echo 'git version 2.53.0'");
 
     sandbox
-        .mh(sandbox.0.path(), &["install"])
-        .env("PATH", sandbox.0.path())
+        .mh(sandbox.root(), &["install"])
+        .env("PATH", sandbox.root())
         .assert()
         .failure()
         .stderr(

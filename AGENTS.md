@@ -27,6 +27,12 @@ checks is a comment, and it will be violated.
 4. **mise-hooks only changes its own Git hooks.** It writes the `hook.mise-hooks-*`
    sections of Git's configuration, and never the hooks directory, `core.hooksPath` or
    another hook. Enforced by `existing_hooks_are_kept_and_still_run` in `tests/install.rs`.
+5. **A check is never skipped in silence.** `sources` never select a file that Mise ignores
+   for freshness, because Mise would then consider the task up to date. Enforced by
+   `paths_are_matched_as_mise_does` in `src/sources.rs` and
+   `a_file_changed_again_is_checked_again` in `tests/run.rs`.
+6. **mise-hooks never changes the user's files or index.** It reports what tasks modify.
+   Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`.
 
 ## Layout
 
@@ -36,7 +42,9 @@ src/
 ├── cli.rs      argument types only
 ├── install.rs  `mh install` and `mh uninstall`
 ├── list.rs     `mh list`
+├── dispatch.rs `mh run`: from an event to the tasks Mise runs
 ├── discovery.rs the tasks that opt into hooks
+├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise
 ├── git.rs      the only module that starts Git
 ├── tags.rs     the hook tag contract: events and file policies

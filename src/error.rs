@@ -140,6 +140,72 @@ pub(crate) enum Error {
         message: String,
     },
 
+    /// The worktree cannot be entered.
+    #[error("the directory {} could not be opened: {reason}", miette_console::path(.path))]
+    #[diagnostic(
+        code(mise_hooks::run::directory),
+        help("check that it exists and that you can read it")
+    )]
+    Directory {
+        /// The root of the worktree.
+        path: String,
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// The refs to push cannot be saved for the tasks.
+    #[error("the list of refs to push could not be saved: {reason}")]
+    #[diagnostic(
+        code(mise_hooks::run::push_refs),
+        help("check that the temporary directory is writable and not full")
+    )]
+    PushRefs {
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// Tasks changed files after Git recorded their content.
+    #[error("tasks modified files that are staged:\n{files}")]
+    #[diagnostic(
+        code(mise_hooks::run::staged_files_modified),
+        help(
+            "the commit would not include these changes: review them, run {}, then commit again",
+            command("git add")
+        )
+    )]
+    StagedFilesModified {
+        /// The paths, one per line.
+        files: String,
+    },
+
+    /// A path that Mise would change.
+    #[error("the name of {} is not valid UTF-8, so task {} cannot receive it", miette_console::path(.path), identifier(.task))]
+    #[diagnostic(
+        code(mise_hooks::run::path_not_utf8),
+        help("rename the file, or use {} for this task", code("hook:files:none"))
+    )]
+    PathNotUtf8 {
+        /// The task that asks for the file.
+        task: String,
+        /// The path, with replacement characters.
+        path: String,
+    },
+
+    /// An entry of `sources` is not a pattern.
+    #[error("task {} has the invalid source {}: {reason}", identifier(.task), code(.pattern))]
+    #[diagnostic(
+        code(mise_hooks::sources::invalid),
+        help("correct the pattern in the {} of the task", code("sources"))
+    )]
+    InvalidSource {
+        /// The task that declares it.
+        task: String,
+        /// The pattern, as written.
+        pattern: String,
+        /// Why.
+        reason: ignore::Error,
+    },
+
     /// A `hook:` tag names no supported event.
     #[error("task {} has the unknown hook tag {}", identifier(.task), code(.tag))]
     #[diagnostic(

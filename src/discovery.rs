@@ -1,5 +1,7 @@
 //! Finds the tasks that opt into hooks.
 
+use std::ops::Deref;
+
 use crate::error::Result;
 use crate::mise::Task;
 use crate::tags::{Event, FilePolicy, HookTags};
@@ -7,9 +9,16 @@ use crate::tags::{Event, FilePolicy, HookTags};
 /// A task that runs on at least one event.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct HookTask {
-    pub(crate) name: String,
-    pub(crate) sources: Vec<String>,
+    task: Task,
     tags: HookTags,
+}
+
+impl Deref for HookTask {
+    type Target = Task;
+
+    fn deref(&self) -> &Task {
+        &self.task
+    }
 }
 
 /// Keep the tasks with hook tags, in the order Mise lists them.
@@ -21,13 +30,7 @@ pub(crate) fn hook_tasks(tasks: Vec<Task>) -> Result<Vec<HookTask>> {
         .into_iter()
         .filter_map(|task| {
             HookTags::parse(&task.name, &task.tags)
-                .map(|tags| {
-                    tags.map(|tags| HookTask {
-                        name: task.name,
-                        sources: task.sources,
-                        tags,
-                    })
-                })
+                .map(|tags| tags.map(|tags| HookTask { task, tags }))
                 .transpose()
         })
         .collect()
@@ -43,6 +46,8 @@ pub(crate) fn for_event(tasks: &[HookTask], event: Event) -> Vec<(&HookTask, Fil
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -53,6 +58,7 @@ mod tests {
             name: name.to_owned(),
             tags: tags.iter().map(ToString::to_string).collect(),
             sources: Vec::new(),
+            dir: PathBuf::new(),
         }
     }
 
