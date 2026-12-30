@@ -28,7 +28,20 @@ To commit or push without any hook, use the `--no-verify` option of Git.
 A formatter changes the file on disk, but the commit contains the version that was staged. The commit therefore stops,
 and `mh` lists the modified files. Review the changes, run `git add`, then commit again.
 
-The commit does not stop when the task stages its own changes with `git add`.
+On the next commit, all the tasks concerned by these files run again, even those that Mise considers up to date.
+
+When a formatter and a linter check the same files, add `wait_for` to the linter so that it reads the formatted version:
+
+```toml
+[tasks.lint]
+run = "ruff check"
+wait_for = "format"
+sources = ["src/**/*.py"]
+tags = ["hook:pre-commit"]
+```
+
+The commit does not stop when the task stages its own changes with `git add`. In that case, `wait_for` is
+necessary: without it, the commit can contain a version that the linter did not read.
 
 ## Existing hooks
 

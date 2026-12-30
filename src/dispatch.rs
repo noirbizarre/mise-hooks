@@ -14,6 +14,7 @@ use crate::discovery::{self, HookTask};
 use crate::error::{Error, Result};
 use crate::git::{self, StagedFile};
 use crate::mise::{self, Invocation};
+use crate::recheck::Recheck;
 use crate::sources::{Location, Sources};
 use crate::tags::{Event, FilePolicy};
 
@@ -57,13 +58,16 @@ pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
     }
 
     let before = Snapshot::take(&files.staged);
+    let staged: Vec<_> = files.staged.iter().map(|file| file.path.clone()).collect();
+    let recheck = Recheck::start(&staged)?;
     // The message is not among the sources, so Mise would consider a task up to
     // date when only the message changed.
-    let force = event == Event::CommitMsg;
+    let force = event == Event::CommitMsg || recheck.needed;
     let code = mise::run(&invocations, force, &context.variables)?;
 
     // Reported even when a task failed: a formatter often does both.
     let modified = before.modified(&files.staged)?;
+    recheck.finish(&modified)?;
     if !modified.is_empty() {
         return Err(Error::StagedFilesModified {
             files: modified

@@ -199,11 +199,20 @@ pub(crate) fn unstaged_files() -> Result<Vec<PathBuf>> {
         "--no-relative",
         "--no-ext-diff",
     ])?;
-    Ok(output
-        .split(|byte| *byte == 0)
+    Ok(paths(&output).collect())
+}
+
+/// The path of a file of mise-hooks in the Git directory of this worktree.
+pub(crate) fn private_path(name: &str) -> Result<PathBuf> {
+    let output = succeed(&["rev-parse", "--git-path", name])?;
+    Ok(PathBuf::from(output.trim_end_matches(['\r', '\n'])))
+}
+
+/// Read a list of paths that each end with a NUL.
+pub(crate) fn paths(list: &[u8]) -> impl Iterator<Item = PathBuf> {
+    list.split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
         .map(path_from)
-        .collect())
 }
 
 /// A path as Git writes it with `-z`: without quotes, in the bytes of the disk.
