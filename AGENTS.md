@@ -30,7 +30,9 @@ checks is a comment, and it will be violated.
 5. **A check is never skipped in silence.** `sources` never select a file that Mise ignores
    for freshness, because Mise would then consider the task up to date. Enforced by
    `paths_are_matched_as_mise_does` in `src/sources.rs` and
-   `a_file_changed_again_is_checked_again` in `tests/run.rs`.
+   `a_file_changed_again_is_checked_again` in `tests/run.rs`. A file that a task modified
+   is checked again without Mise's cache. Enforced by
+   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`.
 6. **mise-hooks never changes the user's files or index.** It reports what tasks modify.
    Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`.
 
@@ -44,6 +46,7 @@ src/
 ├── list.rs     `mh list`
 ├── dispatch.rs `mh run`: from an event to the tasks Mise runs
 ├── discovery.rs the tasks that opt into hooks
+├── recheck.rs  the files to check again without Mise's cache
 ├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise
 ├── git.rs      the only module that starts Git

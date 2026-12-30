@@ -321,6 +321,65 @@ fn a_task_that_modifies_a_staged_file_stops_the_commit() {
     sandbox.git(&repo, &["commit", "--quiet", "-m", "test"]);
 }
 
+/// A formatter that writes while a linter, which refuses the result, still
+/// runs: Mise then records the new content for a linter that saw the old one.
+const OVERLAP: &str = r#"
+[tasks.format]
+run = """
+#!/bin/sh
+sleep 0.2; for f in "$@"; do echo formatted > "$f"; done
+"""
+sources = ["*.py"]
+tags = "hook:pre-commit"
+
+[tasks.lint]
+run = """
+#!/bin/sh
+content=$(cat "$@"); sleep 0.5; [ "$content" != formatted ]
+"""
+sources = ["*.py"]
+tags = "hook:pre-commit"
+"#;
+
+#[test]
+fn a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit() {
+    let (sandbox, repo) = repository(OVERLAP);
+    write(&repo, &["a.py"]);
+    sandbox.git(&repo, &["add", "a.py"]);
+    let run = || sandbox.mh(&repo, &["run", "pre-commit"]).assert().failure();
+    run().stderr(contains("staged_files_modified"));
+
+    // Another commit in between must not make mh forget.
+    sandbox.git(&repo, &["reset", "--quiet"]);
+    fs::write(repo.join("b.txt"), "").unwrap();
+    sandbox.git(&repo, &["add", "b.txt"]);
+    pre_commit(&sandbox, &repo);
+    sandbox.git(&repo, &["reset", "--quiet"]);
+
+    sandbox.git(&repo, &["add", "a.py"]);
+    run()
+        .code(1)
+        .stderr(contains("staged_files_modified").not());
+}
+
+#[test]
+fn the_cache_of_mise_is_used_again_after_the_recheck() {
+    let (sandbox, repo) = repository(
+        &formatter("echo formatter ran").replace("tags =", "sources = ['*.py']\ntags ="),
+    );
+    write(&repo, &["a.py"]);
+    sandbox.git(&repo, &["add", "a.py"]);
+    sandbox.mh(&repo, &["run", "pre-commit"]).assert().failure();
+    sandbox.git(&repo, &["add", "a.py"]);
+
+    let recheck = sandbox.mh_ok(&repo, &["run", "pre-commit"]);
+    let cached = sandbox.mh_ok(&repo, &["run", "pre-commit"]);
+
+    assert!(recheck.contains("formatter ran"), "{recheck}");
+    assert!(!cached.contains("formatter ran"), "{cached}");
+    assert!(!repo.join(".git/mise-hooks-recheck").exists());
+}
+
 #[test]
 fn a_task_that_stages_its_own_changes_does_not_stop_the_commit() {
     let (sandbox, repo) = repository(&formatter("git add \"$@\""));

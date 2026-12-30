@@ -178,6 +178,19 @@ pub(crate) enum Error {
         files: String,
     },
 
+    /// The list of files to check again cannot be read or written.
+    #[error("the list of files to check again, {}, is not accessible: {reason}", miette_console::path(.path))]
+    #[diagnostic(
+        code(mise_hooks::run::recheck),
+        help("check that you can write in the Git directory")
+    )]
+    Recheck {
+        /// The file that holds the list.
+        path: String,
+        /// Why.
+        reason: std::io::Error,
+    },
+
     /// A path that Mise would change.
     #[error("the name of {} is not valid UTF-8, so task {} cannot receive it", miette_console::path(.path), identifier(.task))]
     #[diagnostic(

@@ -15,6 +15,7 @@ mod git;
 mod install;
 mod list;
 mod mise;
+mod recheck;
 mod sources;
 mod tags;
 
