@@ -39,16 +39,16 @@ class MiseHooks < Formula
   end
 
   def install
-    bin.install "bin/mise-hooks"
+    bin.install "bin/mh"
 
     # Each is optional: the archive only carries what the project generates.
     man1.install Dir["share/man/man1/*.1"] unless Dir["share/man/man1/*.1"].empty?
-    bash_completion.install "share/bash-completion/completions/mise-hooks" if File.exist?("share/bash-completion/completions/mise-hooks")
-    zsh_completion.install "share/zsh/site-functions/_mise-hooks" if File.exist?("share/zsh/site-functions/_mise-hooks")
-    fish_completion.install "share/fish/vendor_completions.d/mise-hooks.fish" if File.exist?("share/fish/vendor_completions.d/mise-hooks.fish")
+    bash_completion.install "share/bash-completion/completions/mh" if File.exist?("share/bash-completion/completions/mh")
+    zsh_completion.install "share/zsh/site-functions/_mh" if File.exist?("share/zsh/site-functions/_mh")
+    fish_completion.install "share/fish/vendor_completions.d/mh.fish" if File.exist?("share/fish/vendor_completions.d/mh.fish")
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/mise-hooks --version")
+    assert_match version.to_s, shell_output("#{bin}/mh --version")
   end
 end

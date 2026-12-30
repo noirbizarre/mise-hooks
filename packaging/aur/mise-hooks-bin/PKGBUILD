@@ -29,9 +29,9 @@ options=('!strip' '!debug')
 # The release archive, not the raw executable: it carries the man pages,
 # completions and service unit the bare binary cannot. makepkg extracts it into
 # `$srcdir/<crate>-$pkgver-<asset>/`, laid out as a prefix.
-source_x86_64=("mise-hooks-$pkgver-x86_64.tar.gz::$url/releases/download/$pkgver/mise-hooks_${pkgver}_linux-amd64.tar.gz")
+source_x86_64=("mh-$pkgver-x86_64.tar.gz::$url/releases/download/$pkgver/mise-hooks_${pkgver}_linux-amd64.tar.gz")
 sha256sums_x86_64=('@SHA256_X86_64@')
-source_aarch64=("mise-hooks-$pkgver-aarch64.tar.gz::$url/releases/download/$pkgver/mise-hooks_${pkgver}_linux-arm64.tar.gz")
+source_aarch64=("mh-$pkgver-aarch64.tar.gz::$url/releases/download/$pkgver/mise-hooks_${pkgver}_linux-arm64.tar.gz")
 sha256sums_aarch64=('@SHA256_AARCH64@')
 
 package() {
@@ -41,7 +41,7 @@ package() {
 	esac
 	cd "$srcdir/mise-hooks-$pkgver-$_asset"
 
-	install -Dm755 bin/mise-hooks "$pkgdir/usr/bin/mise-hooks"
+	install -Dm755 bin/mh "$pkgdir/usr/bin/mh"
 	# The rest of the archive is already laid out as `/usr`: man pages,
 	# completions and the service unit land where they belong, and only what
 	# the project actually ships is there to copy.

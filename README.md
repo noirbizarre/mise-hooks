@@ -41,7 +41,7 @@ Or download a binary for your platform from the
 ## Usage
 
 ```bash
-mise-hooks --help
+mh --help
 ```
 
 ## Contributing

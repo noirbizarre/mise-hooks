@@ -89,7 +89,7 @@ jobs:
             mbx build --release --locked --target "$TARGET"
           fi
           mkdir -p dist
-          cp "target/${TARGET}/release/mise-hooks${EXT:-}" "dist/mise-hooks_${TAG}_${LABEL}${EXT:-}"
+          cp "target/${TARGET}/release/mh${EXT:-}" "dist/mise-hooks_${TAG}_${LABEL}${EXT:-}"
       - uses: actions/upload-artifact@v7
         with:
           name: asset-${{ matrix.build.label }}
@@ -132,13 +132,13 @@ jobs:
             name="mise-hooks-${TAG}-${asset}"
             root="stage/${name}"
             put() { if [ -f "$2" ]; then install -D -m "$1" "$2" "${root}/$3"; fi; }
-            install -D -m 755 "dist/mise-hooks_${TAG}_${asset}" "${root}/bin/mise-hooks"
+            install -D -m 755 "dist/mise-hooks_${TAG}_${asset}" "${root}/bin/mh"
             install -D -m 644 LICENSE "${root}/share/doc/mise-hooks/LICENSE"
             install -D -m 644 README.md "${root}/share/doc/mise-hooks/README.md"
             for page in stage/man/*.1; do put 644 "$page" "share/man/man1/$(basename "$page")"; done
-            put 644 stage/completions/mise-hooks.bash "share/bash-completion/completions/mise-hooks"
-            put 644 stage/completions/_mise-hooks "share/zsh/site-functions/_mise-hooks"
-            put 644 stage/completions/mise-hooks.fish "share/fish/vendor_completions.d/mise-hooks.fish"
+            put 644 stage/completions/mh.bash "share/bash-completion/completions/mh"
+            put 644 stage/completions/_mh "share/zsh/site-functions/_mh"
+            put 644 stage/completions/mh.fish "share/fish/vendor_completions.d/mh.fish"
             tar -C stage --sort=name --format=gnu --mtime="@${epoch}" \
               --owner=0 --group=0 --numeric-owner -cf - "$name" \
               | gzip -n -9 > "dist/mise-hooks_${TAG}_${asset}.tar.gz"

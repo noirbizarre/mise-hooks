@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           pacman -U --noconfirm ./*.pkg.tar.zst
-          mise-hooks --version
+          mh --version
 
       - name: Generate .SRCINFO
         working-directory: build
