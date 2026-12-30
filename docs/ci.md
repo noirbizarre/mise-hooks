@@ -24,15 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
-        with:
-          mise_env: hooks
       - run: mise run --continue-on-error --tag hook:pre-commit
       - run: git diff --exit-code
         if: ${{ !cancelled() }}
 ```
 
-- `mise_env: hooks` activates the environment that hooks use. A project without a `mise.hooks.toml` file does not need
-  it.
 - `mise run` fails when a task fails. With `--continue-on-error`, the other tasks still run, so that one CI run shows
   every problem.
 - `git diff --exit-code` fails when a task modified a file. A formatter such as `ruff format` succeeds after it corrects
@@ -49,13 +45,17 @@ mise run --continue-on-error --tag hook:pre-commit --tag hook:pre-push
 Install Mise, then run the same commands:
 
 ```bash
-mise --env hooks run --continue-on-error --tag hook:pre-commit
+mise run --continue-on-error --tag hook:pre-commit
 git diff --exit-code
 ```
 
 Developers can also run the first command to check the whole project before a pull request.
 
 ## Differences from a commit
+
+- **The `hooks` environment is not active.** This only matters when the project has a
+  [`mise.hooks.toml` file](how-it-works.md#a-different-configuration-for-hooks). In that case, set `mise_env: hooks` in the
+  options of mise-action, or run `mise --env hooks run`.
 
 - **Tasks do not receive files.** No file is staged in CI, so each command must check the whole project when it has no
   argument. `ruff check` does. For a command that requires files, list them in the task and add `hook:files:none`, so that

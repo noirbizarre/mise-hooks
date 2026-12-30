@@ -63,14 +63,7 @@ pre-push
         sandbox
             .mise(
                 &repo,
-                &[
-                    "--env",
-                    "hooks",
-                    "run",
-                    "--continue-on-error",
-                    "--tag",
-                    "hook:pre-commit",
-                ],
+                &["run", "--continue-on-error", "--tag", "hook:pre-commit"],
             )
             .assert()
     };

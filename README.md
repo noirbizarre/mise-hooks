@@ -55,6 +55,9 @@ The `mise-hooks` package installs the `mh` executable.
 1. Tag the tasks to run on Git hooks, in `mise.toml`:
 
    ```toml
+   [tools]
+   ruff = "latest"
+
    [tasks.format]
    run = "ruff format"
    sources = ["src/**/*.py"]
@@ -72,14 +75,7 @@ The `mise-hooks` package installs the `mh` executable.
    tags = ["hook:pre-push"]
    ```
 
-2. Declare the tools that only hooks need in `mise.hooks.toml`, if any:
-
-   ```toml
-   [tools]
-   ruff = "latest"
-   ```
-
-3. Check which tasks run on each hook, and the files they receive:
+2. Check which tasks run on each hook, and the files they receive:
 
    ```console
    $ mh list
@@ -91,7 +87,7 @@ The `mise-hooks` package installs the `mh` executable.
      tests  no files      src/**/*.py, tests/**/*.py
    ```
 
-4. Install the hooks. The hooks you already have keep running:
+3. Install the hooks. The hooks you already have keep running:
 
    ```bash
    mh install

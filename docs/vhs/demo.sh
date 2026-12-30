@@ -24,6 +24,9 @@ cp -r "$project/examples/python" "$DEMO_REPO"
   cd "$DEMO_REPO"
   # Shorter patterns, so that the file fits on the screen.
   cat > mise.toml <<'CFG'
+[tools]
+ruff = "latest"
+
 [tasks.format]
 run = "ruff format"
 sources = ["src/**/*.py"]
@@ -43,7 +46,7 @@ CFG
   git add .
   git commit --quiet -m "Initial commit"
   # Download the tools before the recording.
-  mise --env hooks install --quiet
+  mise install --quiet
   printf 'import os\n\n\ndef greet(name):\n    return f"Good morning {name}"\n' > src/greeting.py
 )
 

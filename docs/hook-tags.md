@@ -14,9 +14,9 @@ tags = ["hook:pre-commit"]
 
 Run `mh list` to view the tasks of each hook. It requires Mise 2026.11.2 or later, the first version with task tags.
 
-- **The `hooks` environment is always active, and it is the only one.** Declare the tools, variables and tasks that only
-  hooks need in `mise.hooks.toml`. The file is optional. The value of `MISE_ENV` is ignored, so an environment left
-  active in a terminal does not change what a hook runs.
+- **The `hooks` environment is always active, and it is the only one.** It includes `mise.toml`. Add a
+  `mise.hooks.toml` file only when the hooks need something different. The value of `MISE_ENV` is ignored, so an
+  environment left active in a terminal does not change what a hook runs.
 - **Hidden tasks are included.** Set `hide = true` to keep a hook task out of `mise tasks ls`.
 - **Global tasks are excluded.** Tasks from `~/.config/mise` do not run on hooks, so everyone who works on the project has
   the same hooks.
