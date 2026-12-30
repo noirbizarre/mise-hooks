@@ -8,7 +8,7 @@ use clap::{Parser, Subcommand};
 
 /// A lightweight version-control hooks adapter for Mise tasks
 #[derive(Debug, Parser)]
-#[command(name = "mise-hooks", version, about, long_about = None)]
+#[command(name = "mh", version, about, long_about = None)]
 pub struct Cli {
     /// Increase verbosity. Repeat for more.
     #[arg(short, long, global = true, action = clap::ArgAction::Count)]

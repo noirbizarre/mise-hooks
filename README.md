@@ -41,8 +41,10 @@ Or download a binary for your platform from the
 
 ## Usage
 
+The `mise-hooks` package installs the `mh` executable:
+
 ```bash
-mise-hooks --help
+mh --help
 ```
 
 Tags select the tasks to run on each hook, and the files they receive:

@@ -12,7 +12,7 @@ archive = true
 aur = true
 aur_package_name = "mise-hooks-bin"
 author = "Axel H. <noirbizarre@gmail.com>"
-bin_name = "mise-hooks"
+bin_name = "mh"
 categories = [
     "command-line-utilities",
     "development-tools",
