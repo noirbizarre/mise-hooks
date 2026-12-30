@@ -41,6 +41,8 @@ Or download a binary for your platform from the
 
 ## Usage
 
+The `mise-hooks` package installs the `mh` executable:
+
 ```bash
 mh --help
 ```
