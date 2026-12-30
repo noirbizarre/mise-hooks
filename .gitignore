@@ -41,3 +41,10 @@ site/
 # not be shared. Already covered by the global `mise.*.toml`, but stated here so
 # the intent survives a developer who has no global ignore at all.
 mise.local.toml
+
+# --- project-specific ---------------------------------------------------
+# Left by a local run of `examples/python`.
+__pycache__/
+.ruff_cache/
+# Part of the example. The same global gitignore as above often excludes it.
+!mise.hooks.toml

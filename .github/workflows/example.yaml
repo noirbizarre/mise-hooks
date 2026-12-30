@@ -1,0 +1,36 @@
+name: 📚 Example
+
+# Not part of `ci.yaml`, which the template owns. This checks that the project
+# in `examples/python` works as documented, with the tools it declares.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: example-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  example:
+    name: 🐍 Python example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - uses: jdx/mr-boxington-action@v1
+        with:
+          cache-generation: example-v1
+
+      - name: Install the hooks, commit, push and remove the hooks
+        run: mise run example
+        env:
+          # Mise downloads the tools of the example from GitHub.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,22 @@
+# The tools and tasks of the project. Each task is declared once: run it with
+# `mise run`, and its tags also run it on Git hooks.
+
+[tools]
+python = "3.14"
+
+[tasks.format]
+run = "ruff format"
+sources = ["src/**/*.py", "tests/**/*.py"]
+tags = ["hook:pre-commit"]
+
+[tasks.lint]
+run = "ruff check"
+# Read the files after the formatter has changed them.
+wait_for = "format"
+sources = ["src/**/*.py", "tests/**/*.py"]
+tags = ["hook:pre-commit"]
+
+[tasks.tests]
+run = "python -m unittest"
+sources = ["src/**/*.py", "tests/**/*.py"]
+tags = ["hook:pre-push"]
