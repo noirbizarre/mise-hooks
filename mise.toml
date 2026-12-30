@@ -30,6 +30,10 @@ cargo-binstall = "latest"
 
 # --- begin project-specific tools ---
 # Add project-wide tools here; tools needed by only one task belong on that task.
+# Installs the `pypi:` tools of the tasks. Declared on a task, it is not ready in
+# time: Mise installs all the tools of a task together, and a locked `pypi:` tool
+# needs uv first.
+uv = "latest"
 # --- end project-specific tools ---
 
 # Mise orders tool paths by declaration order. Keep Rust after cargo tools so
@@ -264,7 +268,7 @@ tags = ["hook:pre-commit"]
 [tasks."lint:yaml"]
 description = "Check the YAML syntax and duplicate keys"
 wait_for = "editorconfig"
-tools = { uv = "latest", "pypi:yamllint" = "latest" }
+tools = { "pypi:yamllint" = "latest" }
 # No preset, which would also impose a style.
 run = "yamllint -d '{rules: {key-duplicates: enable}}' ."
 sources = ["**/*.yml", "**/*.yaml"]
@@ -293,6 +297,6 @@ tags = ["hook:pre-commit", "hook:files:none"]
 [tasks."check:message"]
 description = "Check the commit message"
 # Same versions as the commitizen hook in prek.toml.
-tools = { uv = "latest", "pypi:commitizen" = { version = "4.21.2", with = ["emotional==0.6.1"] } }
+tools = { "pypi:commitizen" = { version = "4.21.2", with = ["emotional==0.6.1"] } }
 run = 'cz check --allow-abort --commit-msg-file "$MH_COMMIT_MSG_FILE"'
 tags = ["hook:commit-msg"]

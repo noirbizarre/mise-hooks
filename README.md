@@ -155,7 +155,7 @@ tags = ["hook:pre-commit"]
 ```toml
 [tasks."lint:yaml"]
 run = "yamllint -d '{rules: {key-duplicates: enable}}' ."
-tools = { uv = "latest", "pypi:yamllint" = "latest" }
+tools = { "pypi:yamllint" = "latest" }
 sources = ["**/*.yml", "**/*.yaml"]
 tags = ["hook:pre-commit", "hook:files:none"]
 ```
@@ -175,8 +175,16 @@ tags = ["hook:pre-commit", "hook:files:none"]
 ```toml
 [tasks."check:message"]
 run = 'cz check --allow-abort --commit-msg-file "$MH_COMMIT_MSG_FILE"'
-tools = { uv = "latest", "pypi:commitizen" = "latest" }
+tools = { "pypi:commitizen" = "latest" }
 tags = ["hook:commit-msg"]
+```
+
+The `check-yaml` and `commitizen` recipes also need uv, which installs their Python tools. Declare it for the whole
+project, because Mise must install it before them:
+
+```toml
+[tools]
+uv = "latest"
 ```
 
 The commands that contain `$`, `!` or `|` need a POSIX shell. On Windows, add `shell = "bash -c"` to these tasks.
