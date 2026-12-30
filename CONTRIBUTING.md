@@ -143,7 +143,7 @@ profile/target options.
 | Command | What it does |
 |---|---|
 | `mise build` | Build the project |
-| `mise cli` | Run `mise-hooks` from source (passes flags through) |
+| `mise cli` | Run `mh` from source (passes flags through) |
 | `mise test` | Run the tests (accepts nextest selectors) |
 | `mise cover` | Run the tests with coverage |
 | `mise format` | Format |

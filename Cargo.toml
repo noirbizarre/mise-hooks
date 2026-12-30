@@ -56,6 +56,13 @@ pkg-url = "{ repo }/releases/download/{ version }/mise-hooks_{ version }_darwin-
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
 pkg-url = "{ repo }/releases/download/{ version }/mise-hooks_{ version }_windows-amd64.exe"
 
+# Cargo names an automatic binary after the package, so a differently named one
+# has to be declared. Nothing else is: the library and a same-named binary are
+# discovered from `src/`.
+[[bin]]
+name = "mh"
+path = "src/main.rs"
+
 # Keep line-number backtraces without full debugger information, reducing
 # compilation IO, link time and the size of dev/test outputs.
 [profile.dev]

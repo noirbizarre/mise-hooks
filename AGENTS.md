@@ -24,7 +24,7 @@ checks is a comment, and it will be violated.
 
 ```text
 src/
-├── main.rs     the mise-hooks binary, and the logic it runs
+├── main.rs     the mh binary, and the logic it runs
 ├── cli.rs      argument types only
 ├── tags.rs     the hook tag contract: events and file policies
 └── error.rs    the binary's error type

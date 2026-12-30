@@ -42,7 +42,7 @@ Or download a binary for your platform from the
 ## Usage
 
 ```bash
-mise-hooks --help
+mh --help
 ```
 
 Tags select the tasks to run on each hook, and the files they receive:

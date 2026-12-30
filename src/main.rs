@@ -1,4 +1,4 @@
-//! The mise-hooks binary.
+//! The mh binary.
 
 #![allow(clippy::result_large_err)]
 
