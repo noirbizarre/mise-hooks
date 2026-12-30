@@ -46,5 +46,3 @@ mise.local.toml
 # Left by a local run of `examples/python`.
 __pycache__/
 .ruff_cache/
-# Part of the example. The same global gitignore as above often excludes it.
-!mise.hooks.toml

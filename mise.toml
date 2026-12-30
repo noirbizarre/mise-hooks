@@ -30,6 +30,10 @@ cargo-binstall = "latest"
 
 # --- begin project-specific tools ---
 # Add project-wide tools here; tools needed by only one task belong on that task.
+# Installs the `pypi:` tools of the tasks. Declared on a task, it is not ready in
+# time: Mise installs all the tools of a task together, and a locked `pypi:` tool
+# needs uv first.
+uv = "latest"
 # --- end project-specific tools ---
 
 # Mise orders tool paths by declaration order. Keep Rust after cargo tools so
@@ -97,6 +101,8 @@ run = "cargo fmt --all"
 [tasks."format:check"]
 description = "Check the formatting without rewriting"
 run = "cargo fmt --all -- --check"
+sources = ["**/*.rs", "rustfmt.toml", ".rustfmt.toml"]
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks.lint]
 description = "Lint the code"
@@ -104,13 +110,17 @@ run = "cargo clippy --locked --all-targets --all-features -- -D warnings"
 
 [tasks.spell]
 description = "Check spelling"
-run = "typos"
+# `.github` is hidden, and typos skips hidden directories by default.
+run = "typos --hidden --exclude .git"
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks."lint:actions"]
 description = "Lint the GitHub Actions workflows"
 # Suppressions live in .github/actionlint.yml rather than as flags here,
 # so this task and the prek hook cannot drift apart.
 run = "actionlint .github/workflows/*.yaml"
+sources = [".github/**/*.yaml", ".github/**/*.yml"]
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks."lint:md"]
 description = "Lint all project Markdown"
@@ -118,7 +128,11 @@ description = "Lint all project Markdown"
 # the rumdl pre-commit hook in prek.toml.
 tools = { rumdl = "0.4.5" }
 # The shared rumdl config excludes the generated root CHANGELOG.md.
-run = "rumdl check ."
+run = "rumdl check"
+# Check the files after their formatting, when the hooks run both tasks.
+wait_for = { task = "format:md", optional = true }
+sources = ["**/*.md", ".config/rumdl.toml"]
+tags = ["hook:pre-commit"]
 
 [tasks.snapshots]
 description = "Review and update insta snapshots interactively"
@@ -208,5 +222,81 @@ description = "Record the demo of the README (needs ffmpeg and gifsicle)"
 depends = ["build"]
 # Only needed to record, so neither development nor CI installs them.
 # ffmpeg and gifsicle come from the system package manager.
-tools = { vhs = "2.0.1", ttyd = "1.7.7" }
+tools = { vhs = "2.0.1" }
 run = "bash docs/vhs/demo.sh"
+
+# --- project-specific checks -------------------------------------------------
+#
+# With the tagged tasks above, they reproduce prek.toml. Keep both identical
+# while prek is still used.
+#
+# `hook:files:none` is for the commands that select their files themselves.
+# The others receive the staged files, and check the whole project in CI.
+
+# `editorconfig` and `format:md` succeed after a correction. mise-hooks then
+# stops the commit, and `git diff` fails in CI.
+
+[tasks.editorconfig]
+description = "Fix the whitespace and the line endings, and check the indentation"
+tools = { editorconfig-checker = "4.1.0" }
+run = [
+  "editorconfig-checker -fix -exclude '\\.(md|rs|lock)$|^CHANGELOG\\.md$'",
+  # rumdl and rustfmt own the indentation and the line length of these files.
+  "editorconfig-checker -fix -disable-indentation -disable-max-line-length -exclude '^CHANGELOG\\.md$' $(git ls-files '*.md' '*.rs')",
+]
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."format:md"]
+description = "Format the Markdown files"
+# Both tasks write the Markdown files.
+wait_for = "editorconfig"
+# Same version as `lint:md`.
+tools = { rumdl = "0.4.5" }
+run = "rumdl fmt"
+sources = ["**/*.md", ".config/rumdl.toml"]
+tags = ["hook:pre-commit"]
+
+[tasks."lint:toml"]
+description = "Check the TOML syntax"
+wait_for = "editorconfig"
+tools = { tombi = "latest" }
+# Offline: the schemas of other projects must not make a commit fail.
+run = "tombi lint --offline"
+sources = ["**/*.toml"]
+tags = ["hook:pre-commit"]
+
+[tasks."lint:yaml"]
+description = "Check the YAML syntax and duplicate keys"
+wait_for = "editorconfig"
+tools = { "pypi:yamllint" = "latest" }
+# No preset, which would also impose a style.
+run = "yamllint -d '{rules: {key-duplicates: enable}}' ."
+sources = ["**/*.yml", "**/*.yaml"]
+# yamllint requires a path, so CI needs the `.`, which already includes the staged files.
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:conflicts"]
+description = "Find merge conflict markers"
+# `=======` is not searched, because it also underlines Markdown titles.
+run = "! git grep --cached -nE '^(<{7}|>{7})( |$)'"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:blank-lines"]
+description = "Find blank lines at the end of files"
+wait_for = "editorconfig"
+# EditorConfig has no rule for them. Compared with the empty tree, all the files
+# are new, so Git checks them entirely.
+run = "! git diff --cached --check $(git hash-object -t tree /dev/null) -- ':!CHANGELOG.md' ':!*.lock' | grep 'new blank line at EOF'"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:large-files"]
+description = "Find files larger than 500 KiB"
+run = "git ls-files --format='%(objectsize) %(path)' | awk '$1 > 500 * 1024 { print; found = 1 } END { exit found }'"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:message"]
+description = "Check the commit message"
+# Same versions as the commitizen hook in prek.toml.
+tools = { "pypi:commitizen" = { version = "4.21.2", with = ["emotional==0.6.1"] } }
+run = 'cz check --allow-abort --commit-msg-file "$MH_COMMIT_MSG_FILE"'
+tags = ["hook:commit-msg"]

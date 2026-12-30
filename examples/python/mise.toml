@@ -3,6 +3,7 @@
 
 [tools]
 python = "3.14"
+ruff = "latest"
 
 [tasks.format]
 run = "ruff format"

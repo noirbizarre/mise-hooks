@@ -1,7 +1,7 @@
 # How it works
 
 A team declares each check once, as a [Mise task](https://mise.jdx.dev/tasks/). Developers run the task with `mise run`,
-CI can run the same task, and mise-hooks runs it when Git commits or pushes.
+[CI runs the same task](ci.md), and mise-hooks runs it when Git commits or pushes.
 
 ## What Mise does and what mise-hooks does
 
@@ -25,33 +25,46 @@ When a developer commits:
 
 ## `sources` is declared once and used twice
 
-Mise uses the `sources` of a task to skip it when nothing changed, and to run it again with `mise watch`. mise-hooks uses
-the same list to decide whether a commit concerns the task, and which files to pass. There is no second list of patterns
-to maintain. [Hook tags](hook-tags.md#paths-and-patterns) describes the patterns.
+Mise uses the `sources` of a task to skip it when nothing changed, and to run it again with `mise watch`. mise-hooks
+uses the same list to decide whether a commit concerns the task, and which files to pass. There is no second list of
+patterns to maintain. [Hook tags](hook-tags.md#paths-and-patterns) describes the patterns.
 
-## Tools that only hooks need
+## Where to declare tools
 
-mise-hooks always runs tasks in the `hooks` [environment](https://mise.jdx.dev/configuration/environments.html) of Mise.
-Declare the tools that only hooks need in `mise.hooks.toml`:
+Declare a tool that only one task uses on the task itself. Mise installs it the first time the task runs, on a hook,
+in CI or by hand, and keeps it out of the environment that developers use the rest of the time:
+
+```toml
+[tasks.spell]
+run = "typos"
+tools = { typos = "latest" }
+tags = ["hook:pre-commit"]
+```
+
+A tool that developers also use outside of tasks belongs in the `[tools]` section of `mise.toml`.
+
+## A different configuration for hooks
+
+mise-hooks always runs tasks in the `hooks` [environment](https://mise.jdx.dev/configuration/environments.html) of
+Mise. Most projects do not need to configure it, because it includes `mise.toml`. Add a `mise.hooks.toml` file when
+the hooks need something different, such as another version of a tool, another value of a variable, or a tool that
+several hook tasks share:
 
 ```toml
 [tools]
 ruff = "latest"
 ```
 
-Mise installs them the first time a hook needs them, and keeps them out of the environment that developers use the
-rest of the time. To install them in advance, run `mise --env hooks install`. To run a hook task that needs these tools
-by hand, run `mise --env hooks run lint`.
+Mise installs these tools the first time a hook needs them. To install them in advance, run
+`mise --env hooks install`. To run a hook task in this environment by hand, run `mise --env hooks run lint`.
 
 Commit `mise.hooks.toml`, so that everyone has the same hooks. Some global gitignore files exclude `mise.*.toml`: if
 `git status` does not list the file, add `!mise.hooks.toml` to the `.gitignore` of the project.
 
-A tool that developers also use outside of hooks belongs in `mise.toml`, which the `hooks` environment includes.
-
 ## A complete example
 
-[examples/python](../examples/python) is a small project that formats and checks its code on each commit, and runs its tests
-on each push. CI installs its hooks, commits, pushes and removes the hooks, so the example stays correct.
+[examples/python](../examples/python) is a small project that formats and checks its code on each commit, and runs its
+tests on each push. CI installs its hooks, commits, pushes and removes the hooks, so the example stays correct.
 
 ## Tasks run in the current working tree
 
