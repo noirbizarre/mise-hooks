@@ -364,8 +364,19 @@ fn a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit() {
 
 #[test]
 fn the_cache_of_mise_is_used_again_after_the_recheck() {
+    // Like real formatters, it does not write a file that is already formatted.
+    // Mise would see the new modification time as a change.
     let (sandbox, repo) = repository(
-        &formatter("echo formatter ran").replace("tags =", "sources = ['*.py']\ntags ="),
+        r#"
+[tasks.format]
+run = """
+#!/bin/sh
+echo formatter ran
+grep -q formatted "$1" || echo formatted > "$1"
+"""
+sources = ["*.py"]
+tags = "hook:pre-commit"
+"#,
     );
     write(&repo, &["a.py"]);
     sandbox.git(&repo, &["add", "a.py"]);
