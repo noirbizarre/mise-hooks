@@ -1,7 +1,7 @@
 # How it works
 
 A team declares each check once, as a [Mise task](https://mise.jdx.dev/tasks/). Developers run the task with `mise run`,
-CI can run the same task, and mise-hooks runs it when Git commits or pushes.
+[CI runs the same task](ci.md), and mise-hooks runs it when Git commits or pushes.
 
 ## What Mise does and what mise-hooks does
 

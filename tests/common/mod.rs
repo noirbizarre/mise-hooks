@@ -100,6 +100,13 @@ impl Sandbox {
         command
     }
 
+    pub fn mise(&self, dir: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new("mise");
+        self.isolate(&mut command, dir);
+        command.args(args);
+        command
+    }
+
     /// Run `git`, which has to succeed.
     pub fn git(&self, dir: &Path, args: &[&str]) -> Output {
         let assert = self.git_command(dir, args).assert().success();

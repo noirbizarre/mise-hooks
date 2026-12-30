@@ -217,6 +217,28 @@ spelling checks are temporarily disabled pending
 [the upstream commit/rebase fix](https://github.com/crate-ci/typos/pull/1605).
 Commitizen still validates commit messages on `commit-msg`.
 
+### Checks as Mise tasks
+
+This repository also uses mise-hooks for its own checks. The tasks tagged `hook:pre-commit` and `hook:commit-msg` in
+`mise.toml` and `mise.hooks.toml` reproduce the checks of `prek.toml`. Both run in CI until the tasks replace prek, so
+change them together. JSON syntax has no task, because the repository has no JSON file.
+
+To check the whole repository, as the `Lint (Mise tasks)` CI job does:
+
+```bash
+mise --env hooks run --continue-on-error --tag hook:pre-commit
+```
+
+To run the tasks on your commits, beside prek:
+
+```bash
+mise run setup   # compile mh from this checkout and install it in ~/.cargo/bin
+mh install       # install the Git hooks
+```
+
+Run `mise run setup` again after a change to `mh`, because the hooks use the installed version. Run `mh uninstall` to
+remove the hooks.
+
 ## Releases
 
 Releases are run by [gh-ship](https://github.com/noirbizarre/gh-ship).

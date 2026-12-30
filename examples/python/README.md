@@ -19,4 +19,6 @@ git commit -m "Try the hooks"
 The commit runs `format` and `lint`. To view a commit that stops, add `import os` at the top of `src/greeting.py`, then
 run `git add` and commit again.
 
+To check the whole project, as CI does, run `mise --env hooks run --tag hook:pre-commit`.
+
 Run `mh uninstall` to remove the hooks.

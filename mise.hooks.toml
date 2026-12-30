@@ -1,0 +1,94 @@
+# Tools and tasks that only the hooks need. mise-hooks and the "Lint (Mise tasks)"
+# CI job activate this environment. To use it by hand: `mise --env hooks run <task>`.
+#
+# The checks reproduce prek.toml. Keep both identical while prek is still used.
+#
+# The tasks have `hook:files:none` and check the whole repository, so that a
+# commit and CI, which has no staged files, run the same commands.
+
+[tools]
+editorconfig-checker = "4.1.0"
+tombi = "latest"
+# Mise needs both to install the Python tools below.
+python = "3.14"
+uv = "latest"
+"pypi:yamllint" = "latest"
+"pypi:commitizen" = { version = "4.21.2", with = ["emotional==0.6.1"] }
+
+# --- Tasks that modify files -------------------------------------------------
+#
+# They succeed after a correction. mise-hooks then stops the commit, and
+# `git diff` fails in CI.
+
+[tasks.editorconfig]
+description = "Fix the whitespace and the line endings, and check the indentation"
+run = [
+  "editorconfig-checker -fix -exclude '\\.(md|rs)$|^CHANGELOG\\.md$|(^|/)[^/]+\\.lock$|^\\.mise/locks/'",
+  # rumdl and rustfmt own the indentation and the line length of these files.
+  "editorconfig-checker -fix -disable-indentation -disable-max-line-length -exclude '^CHANGELOG\\.md$' $(git ls-files '*.md' '*.rs')",
+]
+shell = "bash -c"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."format:md"]
+description = "Format the Markdown files"
+# Both tasks write the Markdown files.
+wait_for = "editorconfig"
+# Same version as `lint:md`.
+tools = { rumdl = "0.4.5" }
+run = "rumdl fmt ."
+sources = ["**/*.md", ".config/rumdl.toml"]
+tags = ["hook:pre-commit", "hook:files:none"]
+
+# --- Tasks that only check ---------------------------------------------------
+
+[tasks."lint:toml"]
+description = "Check the TOML syntax"
+wait_for = "editorconfig"
+# Offline: the schemas of other projects must not make a commit fail.
+run = "tombi lint --offline"
+sources = ["**/*.toml"]
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."lint:yaml"]
+description = "Check the YAML syntax and duplicate keys"
+wait_for = "editorconfig"
+# No preset, which would also impose a style.
+run = "yamllint --strict --config-data '{rules: {key-duplicates: enable}}' ."
+sources = ["**/*.yml", "**/*.yaml"]
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:conflicts"]
+description = "Find merge conflict markers"
+# `git grep` exits with 1 when it finds nothing, and more than 1 when it fails.
+# `=======` is not searched, because it also underlines Markdown titles.
+run = "git grep --cached -nE '^(<{7}|>{7})( |$)'; test $? -eq 1"
+shell = "bash -c"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:blank-lines"]
+description = "Find blank lines at the end of files"
+wait_for = "editorconfig"
+# EditorConfig has no rule for them. Compared with the empty tree, all the files
+# are new, so Git checks them entirely.
+run = """
+report=$(git diff --cached --check "$(git hash-object -t tree /dev/null)" -- ':!CHANGELOG.md' ':!*.lock' || test $? -eq 2) || exit
+! grep 'new blank line at EOF' <<< "$report"
+"""
+shell = "bash -c"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:large-files"]
+description = "Find files larger than 500 KiB"
+run = """
+git ls-files --format='%(objectsize) %(path)' |
+  awk '$1 > 500 * 1024 { print "larger than 500 KiB: " $0; found = 1 } END { exit found }'
+"""
+shell = "bash -o pipefail -c"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:message"]
+description = "Check the commit message"
+run = 'cz check --allow-abort --commit-msg-file "$MH_COMMIT_MSG_FILE"'
+shell = "bash -c"
+tags = ["hook:commit-msg"]

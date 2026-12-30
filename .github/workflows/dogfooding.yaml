@@ -1,0 +1,42 @@
+name: 🐶 Dogfooding
+
+# Not part of `ci.yaml`, which the template owns. This runs the checks of the
+# hooks as `docs/ci.md` describes, beside the prek hooks of `ci.yaml` until the
+# Mise tasks replace them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dogfooding-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: 🕵️ Lint (Mise tasks)
+    runs-on: ubuntu-latest
+    env:
+      # The postinstall hook of `mise.toml` installs prek, which this job replaces.
+      MISE_NO_HOOKS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: jdx/mise-action@v5
+        with:
+          mise_env: hooks
+
+      - name: Run the tasks of the pre-commit hook
+        run: mise run --continue-on-error --tag hook:pre-commit
+
+      # Formatters succeed after a correction. This also runs after a failure,
+      # to show the incorrect formatting and the other errors together.
+      - name: Check that no task modified a file
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code

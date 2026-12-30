@@ -105,6 +105,7 @@ staged files without a commit, and `mh uninstall` to remove the hooks.
 - [How it works](docs/how-it-works.md): what Mise does, what mise-hooks does, and the tools that only hooks need
 - [Hook tags](docs/hook-tags.md): all the tags, the patterns in `sources` and the information that tasks receive
 - [Git hooks](docs/git-hooks.md): worktrees, failures, automatic installation, limitations and troubleshooting
+- [CI](docs/ci.md): run the same tasks in GitHub Actions or another CI service
 - [Python example](examples/python): a complete project to copy
 
 ## Contributing

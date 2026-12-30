@@ -97,6 +97,8 @@ run = "cargo fmt --all"
 [tasks."format:check"]
 description = "Check the formatting without rewriting"
 run = "cargo fmt --all -- --check"
+sources = ["**/*.rs", "rustfmt.toml", ".rustfmt.toml"]
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks.lint]
 description = "Lint the code"
@@ -104,13 +106,17 @@ run = "cargo clippy --locked --all-targets --all-features -- -D warnings"
 
 [tasks.spell]
 description = "Check spelling"
-run = "typos"
+# `.github` is hidden, and typos skips hidden directories by default.
+run = "typos --hidden --exclude .git"
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks."lint:actions"]
 description = "Lint the GitHub Actions workflows"
 # Suppressions live in .github/actionlint.yml rather than as flags here,
 # so this task and the prek hook cannot drift apart.
 run = "actionlint .github/workflows/*.yaml"
+sources = [".github/**/*.yaml", ".github/**/*.yml"]
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks."lint:md"]
 description = "Lint all project Markdown"
@@ -119,6 +125,10 @@ description = "Lint all project Markdown"
 tools = { rumdl = "0.4.5" }
 # The shared rumdl config excludes the generated root CHANGELOG.md.
 run = "rumdl check ."
+# Check the files after their formatting, when the hooks run both tasks.
+wait_for = { task = "format:md", optional = true }
+sources = ["**/*.md", ".config/rumdl.toml"]
+tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks.snapshots]
 description = "Review and update insta snapshots interactively"

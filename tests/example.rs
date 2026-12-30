@@ -58,6 +58,30 @@ pre-push
     sandbox.git(&repo, &["add", "."]);
     sandbox.git(&repo, &commit);
 
+    // The commands of `docs/ci.md`, which run without mh and without files.
+    let ci = || {
+        sandbox
+            .mise(
+                &repo,
+                &[
+                    "--env",
+                    "hooks",
+                    "run",
+                    "--continue-on-error",
+                    "--tag",
+                    "hook:pre-commit",
+                ],
+            )
+            .assert()
+    };
+    let diff = || {
+        sandbox
+            .git_command(&repo, &["diff", "--exit-code", "--quiet"])
+            .assert()
+    };
+    ci().success();
+    diff().success();
+
     let correct = fs::read_to_string(&source).unwrap();
     fs::write(&source, format!("import os\n\n\n{correct}")).unwrap();
     sandbox.git(&repo, &["add", "."]);
@@ -66,9 +90,16 @@ pre-push
         .assert()
         .failure()
         .stderr(contains("F401"));
+    ci().failure();
+    diff().success();
 
     fs::write(&source, correct.replace("(name)", "( name )")).unwrap();
     sandbox.git(&repo, &["add", "."]);
+    // The formatter succeeds, so only the comparison finds the problem.
+    ci().success();
+    diff().failure();
+    sandbox.git(&repo, &["checkout", "--quiet", "."]);
+
     sandbox
         .git_command(&repo, &commit)
         .assert()
