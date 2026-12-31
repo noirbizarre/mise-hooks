@@ -65,6 +65,22 @@ installs it in CI, and on the computers of the developers:
 `mh check branch` and `mh check new-submodules` find nothing in CI, because they concern the commit that a developer
 creates.
 
+## Commit from a CI job
+
+A job that installs the hooks, then commits or pushes, runs the hook tasks again. If another job already runs the checks,
+set [`MH_HOOKS`](git-hooks.md#skip-hooks-for-one-command) on the step that commits:
+
+```yaml
+- run: |
+    git commit --all --message "chore: update the generated files"
+    git push
+  env:
+    MH_HOOKS: "off"
+```
+
+Keep the quotes, because `off` is a boolean in some YAML parsers. `MH_HOOKS` only concerns Git hooks: it does not change
+the tasks that `mise run --tag` selects.
+
 ## Differences from a commit
 
 - **The `hooks` environment is not active.** This only matters when the project has a

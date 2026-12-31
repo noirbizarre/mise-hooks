@@ -413,6 +413,20 @@ fn changes_left_out_of_the_commit_by_the_user_are_not_an_error() {
 }
 
 #[test]
+fn a_skipped_event_needs_neither_mise_nor_git() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .mh(sandbox.root(), &["run", "pre-commit"])
+        .env("PATH", sandbox.root())
+        .env("MH_HOOKS", "off")
+        .assert()
+        .success()
+        .stdout(is_empty())
+        .stderr("mise-hooks: pre-commit skipped by MH_HOOKS=off\n");
+}
+
+#[test]
 fn commit_msg_tasks_read_the_message_every_time() {
     // `sources` never change here, so Mise alone would skip the second run.
     let (sandbox, repo) = repository(

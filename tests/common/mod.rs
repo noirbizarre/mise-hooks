@@ -71,6 +71,7 @@ impl Sandbox {
             .env("MISE_TRUSTED_CONFIG_PATHS", self.0.path())
             .env("MISE_GLOBAL_CONFIG_FILE", self.path("global.toml"))
             .env_remove("MISE_ENV")
+            .env_remove("MH_HOOKS")
             .env("GIT_AUTHOR_NAME", "Test")
             .env("GIT_AUTHOR_EMAIL", "test@example.com")
             .env("GIT_COMMITTER_NAME", "Test")

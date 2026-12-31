@@ -21,7 +21,42 @@ or the push. Mise decides the order of the tasks, runs their dependencies and ru
 
 Run `mh run pre-commit` to run the same tasks on the staged files without a commit.
 
-To commit or push without any hook, use the `--no-verify` option of Git.
+To commit or push without any hook, use the `--no-verify` option of Git. To only skip the tasks of mise-hooks, or the tasks
+of some events, [set `MH_HOOKS`](#skip-hooks-for-one-command).
+
+## Skip hooks for one command
+
+Some checks cannot succeed during a rebase, a version change or a commit of generated files. Set the `MH_HOOKS`
+environment variable to choose the events that run their tasks, without a change to the installed hooks:
+
+```bash
+# Do not run any task
+MH_HOOKS=off git rebase main
+
+# Only run the tasks of these events
+MH_HOOKS=only:pre-commit,commit-msg git commit
+
+# Run the tasks of all the events except these
+MH_HOOKS=skip:pre-push git push
+```
+
+| Value | Events that run their tasks |
+|---|---|
+| Not set, or empty | All |
+| `off` | None |
+| `only:<events>` | The events in the list |
+| `skip:<events>` | The events that are not in the list |
+
+The events are `pre-commit`, `commit-msg` and `pre-push`, separated by commas and without spaces.
+
+- **Skipped event:** Git continues, and `mh` writes a message such as `mise-hooks: pre-push skipped by MH_HOOKS=off`.
+- **Invalid value:** the commit or the push stops with an error, so that a spelling mistake does not skip a check.
+- **Other commands:** `mh run` also uses the variable when you start it by hand. `mh list` ignores it.
+- **Other hooks:** the variable only concerns the tasks of mise-hooks. Your [existing hooks](#existing-hooks) keep running,
+  unlike with `--no-verify`.
+
+The processes that a command starts receive the variable too, including the Git commands of a script. To skip an event
+each time, [disable its hook](#update-or-remove-the-hooks) instead.
 
 ## When a task modifies a staged file
 

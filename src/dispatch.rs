@@ -12,6 +12,7 @@ use tempfile::NamedTempFile;
 
 use crate::discovery::{self, HookTask};
 use crate::error::{Error, Result};
+use crate::filter;
 use crate::git::{self, StagedFile};
 use crate::mise::{self, Invocation};
 use crate::recheck::Recheck;
@@ -32,6 +33,12 @@ pub(crate) fn in_a_hook() -> bool {
 
 /// Run the tasks of `event`, and return the exit code of Mise.
 pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
+    // First, so that a user can still commit when Mise or its configuration is
+    // what does not work.
+    if !filter::allows(event)? {
+        return Ok(ExitCode::SUCCESS);
+    }
+
     let root = git::worktree()?;
     let context = Context::new(event, args, &root)?;
     // Everything below is relative to the worktree. Git already starts hooks
