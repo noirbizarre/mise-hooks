@@ -9,6 +9,7 @@ use miette_console::ConsoleHandler;
 
 mod check;
 mod cli;
+mod content;
 mod discovery;
 mod dispatch;
 mod error;

@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::tags::Event;
 
@@ -75,6 +75,35 @@ pub enum Command {
 /// The checks.
 #[derive(Debug, Subcommand)]
 pub enum Check {
+    /// Check that files end with one newline, without blank lines before it.
+    EndOfFile {
+        #[command(flatten)]
+        content: Content,
+    },
+
+    /// Find spaces and tabs at the end of lines.
+    ///
+    /// The two spaces that make a line break in Markdown files are allowed.
+    TrailingWhitespace {
+        #[command(flatten)]
+        content: Content,
+    },
+
+    /// Check that all the lines of a file end in the same way.
+    LineEndings {
+        /// The line ending to require.
+        #[arg(long, value_enum, default_value_t)]
+        ending: Ending,
+        #[command(flatten)]
+        content: Content,
+    },
+
+    /// Find the UTF-8 byte order marks at the beginning of files.
+    ByteOrderMarker {
+        #[command(flatten)]
+        content: Content,
+    },
+
     /// Find the conflict markers that a merge left in files.
     Conflicts {
         #[command(flatten)]
@@ -103,6 +132,28 @@ pub enum Check {
         #[arg(long = "branch", value_name = "GLOB", default_values = ["main", "master"])]
         branches: Vec<String>,
     },
+}
+
+/// The line endings to require.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum Ending {
+    /// The most frequent one of each file.
+    #[default]
+    Auto,
+    /// Unix.
+    Lf,
+    /// Windows.
+    Crlf,
+}
+
+/// The options of a check that can correct files.
+#[derive(Debug, Args)]
+pub struct Content {
+    /// Correct the files on disk. The check still fails, because the corrections are not staged.
+    #[arg(long)]
+    pub fix: bool,
+    #[command(flatten)]
+    pub files: Files,
 }
 
 /// The files that a check reads.

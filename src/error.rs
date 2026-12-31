@@ -204,6 +204,44 @@ pub(crate) enum Error {
         path: String,
     },
 
+    /// A check found problems that it can correct. They are on the standard output.
+    #[error("problems found in the files: {count}")]
+    #[diagnostic(
+        code(mise_hooks::check::incorrect),
+        help("correct them, or run the same command with {}", code("--fix"))
+    )]
+    Incorrect {
+        /// How many.
+        count: usize,
+    },
+
+    /// A check corrected files. Their problems are on the standard output.
+    #[error("files corrected: {count}")]
+    #[diagnostic(
+        code(mise_hooks::check::corrected),
+        help("review the changes, then run {}", command("git add"))
+    )]
+    Corrected {
+        /// How many.
+        count: usize,
+    },
+
+    /// A file cannot be corrected.
+    #[error("the file {} could not be corrected: {reason}", miette_console::path(.path))]
+    #[diagnostic(
+        code(mise_hooks::check::unwritable),
+        help(
+            "check that you can write it, or leave it out with {}",
+            code("--exclude")
+        )
+    )]
+    Unwritable {
+        /// The file.
+        path: String,
+        /// Why.
+        reason: std::io::Error,
+    },
+
     /// A check found conflict markers. Their lines are on the standard output.
     #[error("conflict markers left in the files: {count}")]
     #[diagnostic(

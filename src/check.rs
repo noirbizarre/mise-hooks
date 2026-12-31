@@ -9,7 +9,8 @@ use std::path::Path;
 use globset::GlobBuilder;
 use ignore::gitignore::GitignoreBuilder;
 
-use crate::cli::{Check, Files};
+use crate::cli::{Check, Content, Files};
+use crate::content::{self, Checked};
 use crate::dispatch;
 use crate::error::{Error, Result};
 use crate::git::{self, IndexedFile};
@@ -17,6 +18,16 @@ use crate::git::{self, IndexedFile};
 /// Run one check, which fails when it finds a problem.
 pub(crate) fn run(check: Check) -> Result<()> {
     match check {
+        Check::EndOfFile { content } => correctable(&content, |_, text| content::end_of_file(text)),
+        Check::TrailingWhitespace { content } => correctable(&content, |path, text| {
+            content::trailing_whitespace(text, content::is_markdown(path))
+        }),
+        Check::LineEndings { ending, content } => {
+            correctable(&content, |_, text| content::line_endings(text, ending))
+        }
+        Check::ByteOrderMarker { content } => {
+            correctable(&content, |_, text| content::byte_order_marker(text))
+        }
         Check::Conflicts { files } => conflicts(&files),
         Check::LargeFiles { max_size, files } => large_files(&files, max_size),
         Check::NewSubmodules => new_submodules(),
@@ -67,6 +78,39 @@ fn text(path: &Path) -> Result<Option<Vec<u8>>> {
     // to compare with the ones of the checks.
     let binary = content.iter().take(8000).any(|byte| *byte == 0);
     Ok((!binary).then_some(content))
+}
+
+/// Run a check that knows the correct content of a file.
+fn correctable(options: &Content, check: impl Fn(&Path, &[u8]) -> Checked) -> Result<()> {
+    let mut count = 0;
+    let mut corrected = 0;
+    for file in select(&options.files)? {
+        let Some(content) = text(&file.path)? else {
+            continue;
+        };
+        let checked = check(&file.path, &content);
+        if checked.problems.is_empty() {
+            continue;
+        }
+        if options.fix {
+            // Only the file on disk: the user reviews the change, then stages it.
+            fs::write(&file.path, checked.corrected).map_err(|reason| Error::Unwritable {
+                path: file.path.display().to_string(),
+                reason,
+            })?;
+            corrected += 1;
+        }
+        for (line, problem) in &checked.problems {
+            println!("{}:{line}: {problem}", file.path.display());
+        }
+        count += checked.problems.len();
+    }
+    match (count, corrected) {
+        (0, _) => Ok(()),
+        (count, 0) => Err(Error::Incorrect { count }),
+        // A success would let Git commit or push the version without the change.
+        (_, count) => Err(Error::Corrected { count }),
+    }
 }
 
 fn conflicts(files: &Files) -> Result<()> {

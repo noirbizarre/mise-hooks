@@ -282,13 +282,12 @@ description = "Find merge conflict markers"
 run = "cargo run --quiet --locked --bin mh -- check conflicts"
 tags = ["hook:pre-commit"]
 
-[tasks."check:blank-lines"]
+[tasks."check:end-of-file"]
 description = "Find blank lines at the end of files"
+# EditorConfig has no rule for them, but adds the missing newlines.
 wait_for = "editorconfig"
-# EditorConfig has no rule for them. Compared with the empty tree, all the files
-# are new, so Git checks them entirely.
-run = "! git diff --cached --check $(git hash-object -t tree /dev/null) -- ':!CHANGELOG.md' ':!*.lock' | grep 'new blank line at EOF'"
-tags = ["hook:pre-commit", "hook:files:none"]
+run = "cargo run --quiet --locked --bin mh -- check end-of-file --exclude /CHANGELOG.md --exclude '*.lock'"
+tags = ["hook:pre-commit"]
 
 [tasks."check:large-files"]
 description = "Find files larger than 500 KiB"
