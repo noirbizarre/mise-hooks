@@ -192,6 +192,7 @@ The commands that contain `$`, `!` or `|` need a POSIX shell. On Windows, add `s
 - [Git hooks](docs/git-hooks.md): worktrees, failures, automatic installation, limitations and troubleshooting
 - [CI](docs/ci.md): run the same tasks in GitHub Actions or another CI service
 - [Python example](examples/python): a complete project to copy
+- [Architecture decisions](docs/adr/README.md): the reasons for the choices of this project
 
 ## Contributing
 
