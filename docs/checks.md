@@ -23,15 +23,64 @@ A version of mise-hooks later than 0.1.0 is required. Run `mh check --help` to v
   applies on a commit and in CI, whereas `sources` only selects the files on a commit:
 
   ```toml
-  [tasks."check:conflicts"]
-  run = "mh check conflicts --exclude /CHANGELOG.md --exclude vendor/"
+  [tasks."check:end-of-file"]
+  run = "mh check end-of-file --exclude /CHANGELOG.md --exclude vendor/"
   tags = ["hook:pre-commit"]
   ```
 
 The checks read the files on disk, like any other task. They skip binary files and symbolic links. A path that Git does
 not track is an error, so that a spelling mistake does not look like a success.
 
+## Correct the files
+
+`end-of-file`, `trailing-whitespace`, `line-endings` and `byte-order-marker` report the problems, and also correct the
+files with `--fix`. The command still fails after a correction, because the commit would not contain it. Review the
+changes, run `git add`, then commit again. `mh check` never stages a file.
+
+Mise runs tasks in parallel. When several tasks correct the same files, add `wait_for` so that they run one after the
+other. Otherwise, one task can overwrite the correction of another:
+
+```toml
+[tasks."fix:trailing-whitespace"]
+run = "mh check trailing-whitespace --fix"
+tags = ["hook:pre-commit"]
+
+[tasks."fix:end-of-file"]
+run = "mh check end-of-file --fix"
+wait_for = "fix:trailing-whitespace"
+tags = ["hook:pre-commit"]
+```
+
+Run `trailing-whitespace` before `end-of-file`, because a last line that only contains spaces becomes a blank line.
+
 ## Checks on the content of files
+
+### `end-of-file`
+
+Checks that a file ends with one newline, without blank lines before it. An empty file is correct. The newline that
+`--fix` adds is the same as on the first line of the file.
+
+### `trailing-whitespace`
+
+Finds spaces and tabs at the end of lines. In files with the extension `.md` or `.markdown`, two spaces at the end of a
+line are allowed, because they make a line break. pre-commit and prek require an option for this.
+
+### `line-endings`
+
+Checks that all the lines of a file end in the same way.
+
+| Option | Required line ending |
+|---|---|
+| `--ending auto` (default) | The most frequent one of each file, or LF when both are equally frequent |
+| `--ending lf` | LF |
+| `--ending crlf` | CRLF |
+
+When Git converts the line endings, for example with `core.autocrlf` on Windows, the files on disk have CRLF. Use `auto`
+in this case.
+
+### `byte-order-marker`
+
+Finds the UTF-8 byte order mark at the beginning of a file.
 
 ### `conflicts`
 
