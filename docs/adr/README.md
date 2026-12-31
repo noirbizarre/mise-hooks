@@ -36,3 +36,4 @@ by editing the old one. The history is the value.
   cache of Mise
 - [ADR-011](011-tasks-run-in-the-current-working-tree.md) — Tasks run in the current working tree
 - [ADR-012](012-ci-selects-the-tasks-by-tag.md) — CI selects the tasks by tag, without a dedicated action
+- [ADR-013](013-mh-provides-the-usual-checks-as-commands.md) — `mh` provides the usual checks as commands for tasks
