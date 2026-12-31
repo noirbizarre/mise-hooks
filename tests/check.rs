@@ -296,3 +296,100 @@ fn a_task_with_a_directory_finds_its_files_in_a_linked_worktree() {
         .failure()
         .stderr(contains("a.txt:1: "));
 }
+
+/// Each check that corrects files, with an incorrect and a correct content.
+#[rstest]
+#[case::end_of_file(&["end-of-file"], "a\n\n", "a\n")]
+#[case::trailing_whitespace(&["trailing-whitespace"], "a \n", "a\n")]
+#[case::line_endings(&["line-endings"], "a\nb\nc\r\n", "a\nb\nc\n")]
+#[case::windows_line_endings(&["line-endings", "--ending", "crlf"], "a\n", "a\r\n")]
+#[case::byte_order_marker(&["byte-order-marker"], "\u{feff}a\n", "a\n")]
+fn files_only_change_on_request_and_the_index_never_does(
+    #[case] check: &[&str],
+    #[case] incorrect: &str,
+    #[case] correct: &str,
+) {
+    let (sandbox, repo) = Sandbox::with_repository();
+    // Git would otherwise change the line endings itself on Windows.
+    sandbox.git(&repo, &["config", "core.autocrlf", "false"]);
+    add(&sandbox, &repo, "a.txt", incorrect);
+    let binary = format!("{incorrect}\0");
+    add(&sandbox, &repo, "a.bin", &binary);
+    let args = [&["check"], check].concat();
+    let content = |file| fs::read_to_string(repo.join(file)).unwrap();
+
+    sandbox
+        .mh(&repo, &args)
+        .assert()
+        .code(1)
+        .stdout(contains("a.txt:").and(contains("a.bin").not()))
+        .stderr(contains("mise_hooks::check::incorrect"));
+    assert_eq!(content("a.txt"), incorrect);
+
+    let fix = [&args[..], &["--fix"]].concat();
+    // Fails, or Git would commit the version without the correction.
+    sandbox
+        .mh(&repo, &fix)
+        .assert()
+        .code(1)
+        .stdout(contains("a.txt:"))
+        .stderr(contains("mise_hooks::check::corrected"));
+    assert_eq!(content("a.txt"), correct);
+    assert_eq!(content("a.bin"), binary);
+    let staged = sandbox.git(&repo, &["show", ":a.txt"]);
+    assert_eq!(String::from_utf8(staged.stdout).unwrap(), incorrect);
+
+    sandbox.mh_ok(&repo, &args);
+    sandbox.mh_ok(&repo, &fix);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_correction_keeps_the_permissions_and_does_not_follow_links() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let (sandbox, repo) = Sandbox::with_repository();
+    add(&sandbox, &repo, "script.sh", "a \n");
+    let script = repo.join("script.sh");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let outside = sandbox.path("outside.txt");
+    fs::write(&outside, "a \n").unwrap();
+    symlink(&outside, repo.join("link.txt")).unwrap();
+    sandbox.git(&repo, &["add", "link.txt"]);
+
+    sandbox
+        .mh(&repo, &["check", "trailing-whitespace", "--fix"])
+        .assert()
+        .code(1);
+
+    assert_eq!(fs::read_to_string(&script).unwrap(), "a\n");
+    let mode = script.metadata().unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o755);
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "a \n");
+}
+
+#[test]
+fn ordered_corrections_are_all_applied_and_stop_the_commit() {
+    let (sandbox, repo) = Sandbox::with_repository();
+    install(
+        &sandbox,
+        &repo,
+        "mh check trailing-whitespace --fix",
+        "tags = ['hook:pre-commit']\n\n[tasks.end]\nrun = 'mh check end-of-file --fix'\nwait_for = 'check'\ntags = ['hook:pre-commit']",
+    );
+    add(&sandbox, &repo, "a.txt", "a \n \n");
+    let commit = || {
+        let mut command = sandbox.git_command(&repo, &["commit", "-m", "test"]);
+        command.env("PATH", path_with_mh());
+        command.assert()
+    };
+
+    // The second task runs although the first one fails.
+    commit()
+        .failure()
+        .stderr(contains("mise_hooks::run::staged_files_modified"));
+    assert_eq!(fs::read_to_string(repo.join("a.txt")).unwrap(), "a\n");
+
+    sandbox.git(&repo, &["add", "a.txt"]);
+    commit().success();
+}

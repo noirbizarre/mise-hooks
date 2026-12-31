@@ -39,9 +39,12 @@ checks is a comment, and it will be violated.
    `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`
    ([ADR-007](docs/adr/007-sources-follow-the-freshness-rules-of-mise.md),
    [ADR-010](docs/adr/010-modified-files-are-checked-again-without-the-cache.md)).
-6. **mise-hooks never changes the user's files or index.** It reports what tasks modify.
+6. **`mh run` never changes the user's files or index.** It reports what tasks modify.
    Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`
    ([ADR-009](docs/adr/009-a-modified-staged-file-stops-the-commit.md)).
+   `mh check` only corrects files on disk when a task passes `--fix`, and never changes the index. Enforced by
+   `files_only_change_on_request_and_the_index_never_does` in `tests/check.rs`
+   ([ADR-014](docs/adr/014-checks-correct-files-only-with-fix.md)).
 
 ## Decisions
 
@@ -63,6 +66,7 @@ src/
 ├── dispatch.rs `mh run`: from an event to the tasks Mise runs
 ├── discovery.rs the tasks that opt into hooks
 ├── check.rs    `mh check`: the usual checks, as commands for tasks
+├── content.rs  the checks of `mh check` that can correct a file
 ├── recheck.rs  the files to check again without Mise's cache
 ├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise

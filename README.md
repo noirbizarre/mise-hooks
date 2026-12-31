@@ -107,12 +107,16 @@ Copy these tasks to replace the hooks that [pre-commit](https://github.com/pre-c
 `mh check` needs no other tool, and works in the same way on Linux, macOS and Windows. It requires a version of
 mise-hooks later than 0.1.0.
 
-| pre-commit or prek hook | Command |
-|---|---|
-| `check-added-large-files` | [`mh check large-files`](docs/checks.md#large-files) |
-| `check-merge-conflict` | [`mh check conflicts`](docs/checks.md#conflicts) |
-| `forbid-new-submodules` | [`mh check new-submodules`](docs/checks.md#new-submodules) |
-| `no-commit-to-branch` | [`mh check branch`](docs/checks.md#branch) |
+| pre-commit or prek hook | Command | Corrects the files with `--fix` |
+|---|---|---|
+| `check-added-large-files` | [`mh check large-files`](docs/checks.md#large-files) | No |
+| `check-merge-conflict` | [`mh check conflicts`](docs/checks.md#conflicts) | No |
+| `end-of-file-fixer` | [`mh check end-of-file`](docs/checks.md#end-of-file) | Yes |
+| `fix-byte-order-marker` | [`mh check byte-order-marker`](docs/checks.md#byte-order-marker) | Yes |
+| `forbid-new-submodules` | [`mh check new-submodules`](docs/checks.md#new-submodules) | No |
+| `mixed-line-ending` | [`mh check line-endings`](docs/checks.md#line-endings) | Yes |
+| `no-commit-to-branch` | [`mh check branch`](docs/checks.md#branch) | No |
+| `trailing-whitespace` | [`mh check trailing-whitespace`](docs/checks.md#trailing-whitespace) | Yes |
 
 Declare a task for each check that the project needs:
 
@@ -134,28 +138,33 @@ run = "mh check new-submodules"
 tags = ["hook:pre-commit", "hook:files:none"]
 ```
 
-[Checks](docs/checks.md) describes the options, and the differences from pre-commit and prek.
-
-### Checks from other tools
-
-**`trailing-whitespace`, `mixed-line-ending`:** [editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker)
-corrects the files, according to the `.editorconfig` file of the project. It also adds a missing newline at the end of a
-file.
+Four checks can also correct the files. Two tasks must not correct the same file at the same time, so each one waits for
+the previous one. When you leave a task out, correct the `wait_for` of the next one:
 
 ```toml
-[tasks.editorconfig]
-run = "editorconfig-checker -fix"
-tools = { editorconfig-checker = "latest" }
+[tasks."fix:byte-order-marker"]
+run = "mh check byte-order-marker --fix"
+tags = ["hook:pre-commit"]
+
+[tasks."fix:line-endings"]
+run = "mh check line-endings --fix"
+wait_for = "fix:byte-order-marker"
+tags = ["hook:pre-commit"]
+
+[tasks."fix:trailing-whitespace"]
+run = "mh check trailing-whitespace --fix"
+wait_for = "fix:line-endings"
+tags = ["hook:pre-commit"]
+
+[tasks."fix:end-of-file"]
+run = "mh check end-of-file --fix"
+wait_for = "fix:trailing-whitespace"
 tags = ["hook:pre-commit"]
 ```
 
-**`end-of-file-fixer`:** use the previous task for a missing newline, and this one to find blank lines at the end of a file.
+[Checks](docs/checks.md) describes the options, and the differences from pre-commit and prek.
 
-```toml
-[tasks."check:blank-lines"]
-run = "! git diff --cached --check $(git hash-object -t tree /dev/null) | grep 'new blank line at EOF'"
-tags = ["hook:pre-commit", "hook:files:none"]
-```
+### Checks from other tools
 
 **`check-toml`**
 
@@ -204,8 +213,7 @@ project, because Mise must install it before them:
 uv = "latest"
 ```
 
-The `end-of-file-fixer`, `check-json` and `commitizen` recipes need a POSIX shell. On Windows, add `shell = "bash -c"` to
-these tasks.
+The `check-json` and `commitizen` recipes need a POSIX shell. On Windows, add `shell = "bash -c"` to these tasks.
 
 ## Documentation
 
