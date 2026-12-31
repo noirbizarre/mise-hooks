@@ -204,6 +204,125 @@ pub(crate) enum Error {
         path: String,
     },
 
+    /// A check found conflict markers. Their lines are on the standard output.
+    #[error("conflict markers left in the files: {count}")]
+    #[diagnostic(
+        code(mise_hooks::check::conflicts),
+        help("resolve the conflicts, then run {}", command("git add"))
+    )]
+    ConflictMarkers {
+        /// How many.
+        count: usize,
+    },
+
+    /// A check found files above the limit. They are on the standard output.
+    #[error("files larger than {limit} KiB: {count}")]
+    #[diagnostic(
+        code(mise_hooks::check::large_files),
+        help(
+            "remove them from the commit with {}, store them with Git LFS, or change {} or {} in the task",
+            command("git rm --cached"),
+            code("--max-size"),
+            code("--exclude")
+        )
+    )]
+    LargeFiles {
+        /// How many.
+        count: usize,
+        /// In KiB.
+        limit: u64,
+    },
+
+    /// The commit adds submodules. They are on the standard output.
+    #[error("new submodules in the commit: {count}")]
+    #[diagnostic(
+        code(mise_hooks::check::new_submodules),
+        help(
+            "run {} for each one, and check {}",
+            command("git rm --cached <path>"),
+            code(".gitmodules")
+        )
+    )]
+    NewSubmodules {
+        /// How many.
+        count: usize,
+    },
+
+    /// The current branch only accepts changes from other branches.
+    #[error("the branch {} is protected from direct commits", identifier(.branch))]
+    #[diagnostic(
+        code(mise_hooks::check::branch),
+        help(
+            "create another branch with {}, then commit again",
+            command("git switch --create <name>")
+        )
+    )]
+    ProtectedBranch {
+        /// The current branch.
+        branch: String,
+    },
+
+    /// A path given to a check is not in the index.
+    #[error("Git does not track {}", miette_console::path(.path))]
+    #[diagnostic(
+        code(mise_hooks::check::not_tracked),
+        help("correct the path, or add the file with {}", command("git add"))
+    )]
+    NotTracked {
+        /// As Git wrote it.
+        path: String,
+    },
+
+    /// A file cannot be checked.
+    #[error("the file {} could not be read: {reason}", miette_console::path(.path))]
+    #[diagnostic(
+        code(mise_hooks::check::unreadable),
+        help(
+            "check that you can read it, or leave it out with {}",
+            code("--exclude")
+        )
+    )]
+    Unreadable {
+        /// The file.
+        path: String,
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// A value of `--exclude` is not a pattern.
+    #[error("{} is not a valid pattern: {reason}", code(.pattern))]
+    #[diagnostic(
+        code(mise_hooks::check::invalid_exclude),
+        help(
+            "correct the value of {}, which has the syntax of {}",
+            code("--exclude"),
+            code(".gitignore")
+        )
+    )]
+    InvalidExclude {
+        /// As written.
+        pattern: String,
+        /// Why.
+        reason: ignore::Error,
+    },
+
+    /// A value of `--branch` is not a pattern.
+    #[error("{} is not a valid pattern: {reason}", code(.pattern))]
+    #[diagnostic(
+        code(mise_hooks::check::invalid_branch),
+        help(
+            "correct the value of {}, for example {}",
+            code("--branch"),
+            code("release/*")
+        )
+    )]
+    InvalidBranch {
+        /// As written.
+        pattern: String,
+        /// Why.
+        reason: globset::Error,
+    },
+
     /// An entry of `sources` is not a pattern.
     #[error("task {} has the invalid source {}: {reason}", identifier(.task), code(.pattern))]
     #[diagnostic(

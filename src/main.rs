@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use miette_console::ConsoleHandler;
 
+mod check;
 mod cli;
 mod discovery;
 mod dispatch;
@@ -31,6 +32,7 @@ fn main() -> ExitCode {
         Command::Install { repo } => install::install(repo).map(|()| ExitCode::SUCCESS),
         Command::Uninstall { repo } => install::uninstall(repo).map(|()| ExitCode::SUCCESS),
         Command::Run { event, args } => dispatch::run(event, &args),
+        Command::Check { check } => check::run(check).map(|()| ExitCode::SUCCESS),
     };
 
     match result {

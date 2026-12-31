@@ -472,6 +472,7 @@ dependencies = [
  "clap",
  "console",
  "demand",
+ "globset",
  "ignore",
  "insta",
  "miette",

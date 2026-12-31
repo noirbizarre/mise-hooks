@@ -113,6 +113,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 # Hooks
+# Matches the branches of `mh check branch`. `ignore` already depends on it.
+globset = "0.4"
 # The library and syntax that Mise uses to match a task's `sources`.
 ignore = "0.4"
 # Hands the refs of `pre-push` to tasks.

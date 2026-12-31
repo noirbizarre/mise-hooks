@@ -275,11 +275,12 @@ sources = ["**/*.yml", "**/*.yaml"]
 # yamllint requires a path, so CI needs the `.`, which already includes the staged files.
 tags = ["hook:pre-commit", "hook:files:none"]
 
+# The `mh check` commands run from source, so that this repository tests them.
+
 [tasks."check:conflicts"]
 description = "Find merge conflict markers"
-# `=======` is not searched, because it also underlines Markdown titles.
-run = "! git grep --cached -nE '^(<{7}|>{7})( |$)'"
-tags = ["hook:pre-commit", "hook:files:none"]
+run = "cargo run --quiet --locked --bin mh -- check conflicts"
+tags = ["hook:pre-commit"]
 
 [tasks."check:blank-lines"]
 description = "Find blank lines at the end of files"
@@ -291,8 +292,8 @@ tags = ["hook:pre-commit", "hook:files:none"]
 
 [tasks."check:large-files"]
 description = "Find files larger than 500 KiB"
-run = "git ls-files --format='%(objectsize) %(path)' | awk '$1 > 500 * 1024 { print; found = 1 } END { exit found }'"
-tags = ["hook:pre-commit", "hook:files:none"]
+run = "cargo run --quiet --locked --bin mh -- check large-files"
+tags = ["hook:pre-commit"]
 
 [tasks."check:message"]
 description = "Check the commit message"
