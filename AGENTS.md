@@ -18,23 +18,39 @@ checks is a comment, and it will be violated.
 
 1. **A task's `sources` is the only file filter.** Tags select events and the files
    passed as arguments, never patterns. Enforced by the `source_filter` test case in
-   `src/tags.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md).
+   `src/tags.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md)
+   ([ADR-002](docs/adr/002-tags-select-events-and-sources-filter-files.md)).
 2. **Hooks only use the `hooks` environment of Mise.** `MISE_ENV` is ignored, so what
    a hook runs does not depend on the user's shell. Enforced by
-   `an_environment_left_in_the_shell_is_ignored` in `tests/list.rs`.
+   `an_environment_left_in_the_shell_is_ignored` in `tests/list.rs`
+   ([ADR-004](docs/adr/004-hooks-always-use-the-hooks-environment.md)).
 3. **Mise reads its own configuration.** Ask the `mise` executable, never parse
-   `mise.toml`. Only `src/mise.rs` starts it.
+   `mise.toml`. Only `src/mise.rs` starts it
+   ([ADR-001](docs/adr/001-mise-owns-the-tasks.md)).
 4. **mise-hooks only changes its own Git hooks.** It writes the `hook.mise-hooks-*`
    sections of Git's configuration, and never the hooks directory, `core.hooksPath` or
-   another hook. Enforced by `existing_hooks_are_kept_and_still_run` in `tests/install.rs`.
+   another hook. Enforced by `existing_hooks_are_kept_and_still_run` in `tests/install.rs`
+   ([ADR-005](docs/adr/005-hooks-are-declared-in-the-git-configuration.md)).
 5. **A check is never skipped in silence.** `sources` never select a file that Mise ignores
    for freshness, because Mise would then consider the task up to date. Enforced by
    `paths_are_matched_as_mise_does` in `src/sources.rs` and
    `a_file_changed_again_is_checked_again` in `tests/run.rs`. A file that a task modified
    is checked again without Mise's cache. Enforced by
-   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`.
+   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`
+   ([ADR-007](docs/adr/007-sources-follow-the-freshness-rules-of-mise.md),
+   [ADR-010](docs/adr/010-modified-files-are-checked-again-without-the-cache.md)).
 6. **mise-hooks never changes the user's files or index.** It reports what tasks modify.
-   Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`.
+   Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`
+   ([ADR-009](docs/adr/009-a-modified-staged-file-stops-the-commit.md)).
+
+## Decisions
+
+[docs/adr](docs/adr/README.md) records the decisions that shape this project, and the alternatives that were rejected.
+Read the related ADR before you change a behavior that it describes.
+
+Add an ADR in the same pull request as a change that is hard to reverse, that is likely to be proposed again, or that
+changes an invariant above. When a decision changes, write a new ADR that supersedes the old one, and only edit the status
+of the old one. Do not invent a reason: when it is not recorded anywhere, ask for it.
 
 ## Layout
 
@@ -62,7 +78,8 @@ The tags in `mise.toml` select the checks of this repository, which runs mise-ho
 `prek.toml` changes there too. See CONTRIBUTING.md.
 
 There is no library crate: nothing here is a public API. Move logic into
-modules of the binary, not into a `lib.rs`.
+modules of the binary, not into a `lib.rs`
+([ADR-003](docs/adr/003-one-executable-named-mh.md)).
 
 ## Style
 
