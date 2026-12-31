@@ -43,7 +43,8 @@ checks is a comment, and it will be violated.
    Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`
    ([ADR-009](docs/adr/009-a-modified-staged-file-stops-the-commit.md)).
    `mh check` only corrects files on disk when a task passes `--fix`, and never changes the index. Enforced by
-   `files_only_change_on_request_and_the_index_never_does` in `tests/check.rs`.
+   `files_only_change_on_request_and_the_index_never_does` in `tests/check.rs`
+   ([ADR-014](docs/adr/014-checks-correct-files-only-with-fix.md)).
 
 ## Decisions
 
