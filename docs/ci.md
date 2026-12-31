@@ -1,7 +1,8 @@
 # Run the same checks in CI
 
-A developer can skip the Git hooks or not install them, so CI runs the same tasks on each pull request. CI does not need
-`mh`: Mise selects the tasks by their [hook tags](hook-tags.md), and the list of checks stays in the Mise configuration.
+A developer can skip the Git hooks or not install them, so CI runs the same tasks on each pull request. Mise selects the
+tasks by their [hook tags](hook-tags.md), and the list of checks stays in the Mise configuration. CI only needs `mh` when a
+task runs [`mh check`](#install-mh-for-mh-check).
 
 ## GitHub Actions
 
@@ -50,6 +51,19 @@ git diff --exit-code
 ```
 
 Developers can also run the first command to check the whole project before a pull request.
+
+## Install `mh` for `mh check`
+
+When a task runs one of the [checks of `mh`](checks.md), declare mise-hooks with the tools of the project. Mise then
+installs it in CI, and on the computers of the developers:
+
+```toml
+[tools]
+"github:noirbizarre/mise-hooks" = "latest"
+```
+
+`mh check branch` and `mh check new-submodules` find nothing in CI, because they concern the commit that a developer
+creates.
 
 ## Differences from a commit
 
