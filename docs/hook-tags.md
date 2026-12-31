@@ -27,7 +27,7 @@ A task can subscribe to several events.
 
 | Tag | Git hook | Files passed by default | When the task runs |
 |---|---|---|---|
-| `hook:pre-commit` | `pre-commit` | `staged` | A staged path matches `sources` |
+| `hook:pre-commit` | `pre-commit` | `staged` | A staged path matches `sources` and the [type tags](#type-tags) |
 | `hook:commit-msg` | `commit-msg` | `none` | Always |
 | `hook:pre-push` | `pre-push` | `none` | Always |
 
@@ -54,6 +54,64 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit", "hook:files:all"]
 ```
 
+## Type tags
+
+`sources` often includes files that a task depends on but does not check, such as `pyproject.toml`. Add
+`hook:types:<type>` to run the task only for the types of files that it checks:
+
+```toml
+[tasks.lint]
+run = "ruff check"
+sources = ["src/**/*.py", "pyproject.toml"]
+tags = ["hook:pre-commit", "hook:types:python"]
+```
+
+A commit that only changes `pyproject.toml` does not run this task. A commit that changes `pyproject.toml` and
+`src/app.py` runs it, and the task only receives `src/app.py`.
+
+- **A file must match both `sources` and the type.** Without a type tag, only `sources` applies.
+- **Several type tags are alternatives.** A task tagged `hook:types:javascript` and `hook:types:typescript` runs for
+  either type.
+- **The type applies to every file tag.** `staged` and `all` only pass files of the type. With `hook:files:none`, the type
+  still decides whether the task runs on `pre-commit`, even without `sources`.
+- **`commit-msg` and `pre-push` tasks always run**, as with `sources`. On these hooks, the type only filters the files that
+  `hook:files:all` passes.
+- **Mise ignores the type.** `mise run` and `mise watch` still use all the `sources`.
+
+### Available types
+
+The types are those that [pre-commit](https://pre-commit.com/#filtering-files-with-types) and
+[prek](https://prek.j178.dev/) identify from the name of a file. The most common ones are:
+
+| Files | Types |
+|---|---|
+| Languages | `python`, `rust`, `javascript`, `typescript`, `jsx`, `tsx`, `go`, `ruby`, `java`, `kotlin`, `swift`, `c`, `cpp`, `csharp`, `lua`, `php` |
+| Configuration and data | `toml`, `yaml`, `json`, `json5`, `jsonc`, `xml`, `ini`, `dotenv` |
+| Text and web | `markdown`, `text`, `html`, `css`, `scss`, `sass`, `sql`, `graphql` |
+| Tools and scripts | `shell`, `bash`, `dockerfile`, `makefile`, `powershell`, `nix`, `terraform` |
+
+`typescript`, `cpp` and `csharp` are other names for `ts`, `c++` and `c#`, which are also accepted.
+
+mise-hooks only reads the name of the file, never its content:
+
+- A script without an extension has no type, even if it starts with `#!/bin/sh`. A file with an unknown name never
+  matches a type tag.
+- Types that depend on something other than the name, such as `executable` or `symlink`, are rejected.
+- A file can have several types. A `.h` file is `c` and `cpp`, and a `.bash` file is `shell` and `bash`.
+- `text` includes all the known text formats, such as Python and Markdown, and not only `.txt` files.
+- Similar formats have separate types. Use `hook:types:python` and `hook:types:pyi` to include `.pyi` files, and
+  `hook:types:typescript` and `hook:types:tsx` to include `.tsx` files.
+
+### Add a type
+
+The catalogue is the [`prek-identify`](https://github.com/j178/prek/tree/main/crates/prek-identify) library, which is
+generated from [`identify`](https://github.com/pre-commit/identify), the library of pre-commit. Propose a missing type or
+extension to `identify`, so that the three tools stay consistent. mise-hooks includes it after an update of
+`prek-identify`. Until then, use a pattern in `sources`.
+
+To add another name for an existing type, add it to `ALIASES` in
+[`src/types.rs`](https://github.com/noirbizarre/mise-hooks/blob/main/src/types.rs).
+
 ## Paths and patterns
 
 Paths are relative to the directory in which the task runs (`dir`), which is the root of the project by default.
@@ -76,7 +134,7 @@ braces: write `["../a/*", "../b/*"]` instead of `["{../a,../b}/*"]`.
 - **`sources` is absent or empty:** there is no filter, so every candidate file matches. Mise reports both cases
   the same way.
 - **No file matches on `pre-commit`:** the task is skipped, whichever file tag it has. With `hook:files:none` and no
-  `sources`, there is nothing to match, so the task always runs.
+  `sources` or type tag, there is nothing to match, so the task always runs.
 - **No file is left to pass:** a task that uses `staged` or `all` is skipped, on any event. Many tools check the whole
   project when they receive no file.
 - **Deleted files:** a staged deletion can trigger a task that uses `all` or `none`. The deleted path is never passed.
@@ -97,6 +155,9 @@ the command, even when the task belongs to another hook:
 | Two different `hook:files:*` tags | Keep one |
 | `hook:files:*` without an event | Add an event, or remove the file tag |
 | `hook:files:staged` with `hook:commit-msg` or `hook:pre-push` | Remove the file tag |
+| An unknown type, such as `hook:types:python3` | Use an [available type](#available-types) |
+| `hook:types:*` without an event | Add `hook:pre-commit`, or remove the type tag |
+| `hook:types:*` with only `hook:commit-msg` or `hook:pre-push`, without `hook:files:all` | Remove the type tag, or add `hook:files:all` |
 | `hook:source:*` | Declare the patterns in `sources` |
 
 Repeating the same tag is allowed, because Mise adds the tags of a task template to those of the task that extends it.

@@ -1,8 +1,9 @@
 //! The hook tag contract: which events a task subscribes to, and which files
 //! it receives.
 //!
-//! Everything here works on the tags of one task, as Mise reports them. File
-//! filtering is absent on purpose: a task's `sources` is the only file filter.
+//! Everything here works on the tags of one task, as Mise reports them. Patterns
+//! are absent on purpose: they belong to the task's `sources`, which a type from
+//! the catalogue of `types.rs` can only narrow.
 //! The contract is documented for users in `docs/hook-tags.md`.
 
 use std::collections::BTreeSet;
@@ -11,6 +12,7 @@ use std::fmt;
 use clap::ValueEnum;
 
 use crate::error::{Error, Result};
+use crate::types::FileTypes;
 
 /// The namespace mise-hooks owns. Tags outside it belong to the project.
 const PREFIX: &str = "hook:";
@@ -101,6 +103,7 @@ impl fmt::Display for FilePolicy {
 pub(crate) struct HookTags {
     events: BTreeSet<Event>,
     files: Option<FilePolicy>,
+    types: FileTypes,
 }
 
 impl HookTags {
@@ -111,6 +114,7 @@ impl HookTags {
     pub(crate) fn parse<S: AsRef<str>>(task: &str, tags: &[S]) -> Result<Option<Self>> {
         let mut events = BTreeSet::new();
         let mut files: Option<FilePolicy> = None;
+        let mut types = FileTypes::default();
 
         for tag in tags.iter().map(AsRef::as_ref) {
             let Some(name) = tag.strip_prefix(PREFIX) else {
@@ -135,6 +139,15 @@ impl HookTags {
                     }
                     _ => files = Some(policy),
                 }
+            } else if let Some(file_type) = name.strip_prefix("types:") {
+                // Rejected for the same reason as an unknown event below: no
+                // file would ever match it.
+                if !types.insert(file_type) {
+                    return Err(Error::UnknownFileType {
+                        task: task.to_owned(),
+                        tag: tag.to_owned(),
+                    });
+                }
             } else if name == "source" || name.starts_with("source:") {
                 return Err(Error::SourceTag {
                     task: task.to_owned(),
@@ -156,6 +169,10 @@ impl HookTags {
                     task: task.to_owned(),
                     policy,
                 }),
+                None if !types.is_empty() => Err(Error::FileTypeWithoutEvent {
+                    task: task.to_owned(),
+                    types: types.to_string(),
+                }),
                 None => Ok(None),
             };
         }
@@ -169,7 +186,28 @@ impl HookTags {
             });
         }
 
-        Ok(Some(Self { events, files }))
+        // Without a list of changes or files to pass, there is nothing to filter:
+        // the user would believe that the type limits when the task runs.
+        if !types.is_empty()
+            && files != Some(FilePolicy::All)
+            && !events.iter().any(|event| event.has_staged_files())
+        {
+            return Err(Error::FileTypeWithoutEffect {
+                task: task.to_owned(),
+                types: types.to_string(),
+            });
+        }
+
+        Ok(Some(Self {
+            events,
+            files,
+            types,
+        }))
+    }
+
+    /// The types of files the task is limited to.
+    pub(crate) const fn types(&self) -> &FileTypes {
+        &self.types
     }
 
     /// The policy to apply when `event` fires, or `None` when the task does not
@@ -244,6 +282,19 @@ mod tests {
     }
 
     #[rstest]
+    #[case::pre_commit(&["hook:pre-commit"])]
+    #[case::no_files(&["hook:pre-commit", "hook:files:none"])]
+    #[case::one_event_is_enough(&["hook:pre-commit", "hook:pre-push"])]
+    #[case::all_files_on_pre_push(&["hook:pre-push", "hook:files:all"])]
+    fn a_type_is_accepted_when_it_has_files_to_filter(#[case] tags: &[&str]) {
+        let tags = [tags, &["hook:types:python", "hook:types:python"]].concat();
+
+        let hook = HookTags::parse("lint", &tags).unwrap().unwrap();
+
+        assert_eq!(hook.types().to_string(), "python");
+    }
+
+    #[rstest]
     #[case::no_tags(&[])]
     #[case::project_tags(&["lint", "hooks:pre-commit", "pre-commit", "hook"])]
     fn a_task_without_hook_tags_is_not_a_hook(#[case] tags: &[&str]) {
@@ -270,6 +321,19 @@ mod tests {
         "conflicting_file_policies"
     )]
     #[case::policy_alone(&["hook:files:all"], "file_policy_without_event")]
+    #[case::unknown_type(&["hook:pre-commit", "hook:types:python3"], "unknown_file_type")]
+    #[case::empty_type(&["hook:pre-commit", "hook:types:"], "unknown_file_type")]
+    #[case::type_pattern(&["hook:pre-commit", "hook:types:*.py"], "unknown_file_type")]
+    #[case::types_without_name(&["hook:pre-commit", "hook:types"], "unknown_event")]
+    #[case::type_alone(&["hook:types:python"], "file_type_without_event")]
+    #[case::type_on_pre_push(
+        &["hook:pre-push", "hook:types:python"],
+        "file_type_without_effect"
+    )]
+    #[case::type_on_commit_msg(
+        &["hook:commit-msg", "hook:files:none", "hook:types:python"],
+        "file_type_without_effect"
+    )]
     #[case::source_filter(&["hook:pre-commit", "hook:source:*.rs"], "source_tag")]
     #[case::staged_on_commit_msg(
         &["hook:commit-msg", "hook:files:staged"],

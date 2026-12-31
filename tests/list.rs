@@ -77,6 +77,32 @@ pre-push
 }
 
 #[test]
+fn the_types_of_a_task_are_listed() {
+    let dir = project(&[(
+        "mise.toml",
+        r#"
+[tasks.lint]
+run = "true"
+sources = ["src/**", "package.json"]
+tags = ["hook:pre-commit", "hook:types:typescript", "hook:types:javascript"]
+
+[tasks.spell]
+run = "true"
+tags = ["hook:pre-commit", "hook:types:markdown"]
+"#,
+    )]);
+
+    assert_eq!(
+        stdout(mh(dir.path()).arg("list")),
+        "\
+pre-commit
+  lint   staged files  src/**, package.json  types: javascript, typescript
+  spell  staged files  types: markdown
+"
+    );
+}
+
+#[test]
 fn one_event_can_be_requested() {
     let dir = project(&[("mise.toml", TASKS)]);
 

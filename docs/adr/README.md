@@ -38,3 +38,4 @@ by editing the old one. The history is the value.
 - [ADR-012](012-ci-selects-the-tasks-by-tag.md) — CI selects the tasks by tag, without a dedicated action
 - [ADR-013](013-mh-provides-the-usual-checks-as-commands.md) — `mh` provides the usual checks as commands for tasks
 - [ADR-014](014-checks-correct-files-only-with-fix.md) — Checks correct files only with `--fix`, and still fail
+- [ADR-015](015-type-tags-narrow-the-sources.md) — Type tags narrow the `sources`, with the types of prek

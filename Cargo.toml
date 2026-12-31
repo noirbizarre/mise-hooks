@@ -10,7 +10,7 @@ edition = "2024"
 # The MSRV. Read as TOML by the MSRV job in ci.yaml.
 # `rust-toolchain.toml` separately pins the channel to develop
 # against; the two answer different questions.
-rust-version = "1.88"
+rust-version = "1.99"
 license = "MIT"
 # No `authors`: Cargo/crates.io stopped generating and reading it after the
 # 2021 edition — ownership on crates.io comes from the registry account that
@@ -119,6 +119,10 @@ globset = "0.4"
 ignore = "0.4"
 # Hands the refs of `pre-push` to tasks.
 tempfile = "3"
+# The names and file names of the types in pre-commit and prek. It sets the MSRV.
+# From Git until a release includes j178/prek#3229, which removes `tokio`. Cargo
+# ignores `git` in the package on crates.io, which uses `version`.
+prek-identify = { version = "0.6.2", git = "https://github.com/j178/prek", rev = "762e22bdb64151993b39e4815d810a60a2c10dae" }
 
 [dev-dependencies]
 assert_cmd = "2"

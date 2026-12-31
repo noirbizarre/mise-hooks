@@ -16,10 +16,12 @@ runner and has no task configuration of its own.
 Each of these should be enforced by a hook or a test. An invariant nothing
 checks is a comment, and it will be violated.
 
-1. **A task's `sources` is the only file filter.** Tags select events and the files
-   passed as arguments, never patterns. Enforced by the `source_filter` test case in
-   `src/tags.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md)
-   ([ADR-002](docs/adr/002-tags-select-events-and-sources-filter-files.md)).
+1. **Patterns only come from a task's `sources`.** Tags select events, the files passed as
+   arguments and file types from a fixed catalogue, never patterns. A type only narrows
+   `sources`. Enforced by the `source_filter` and `type_pattern` test cases in `src/tags.rs`,
+   and by `a_file_of_the_type_outside_of_the_sources_does_not_start_the_task` in
+   `tests/types.rs`. The contract is in [docs/hook-tags.md](docs/hook-tags.md)
+   ([ADR-015](docs/adr/015-type-tags-narrow-the-sources.md)).
 2. **Hooks only use the `hooks` environment of Mise.** `MISE_ENV` is ignored, so what
    a hook runs does not depend on the user's shell. Enforced by
    `an_environment_left_in_the_shell_is_ignored` in `tests/list.rs`
@@ -71,7 +73,8 @@ src/
 ├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise
 ├── git.rs      the only module that starts Git
-├── tags.rs     the hook tag contract: events and file policies
+├── tags.rs     the hook tag contract: events, file policies and types
+├── types.rs    the types of files, from their names
 └── error.rs    the binary's error type
 ```
 
