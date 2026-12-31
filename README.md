@@ -94,7 +94,9 @@ The `mise-hooks` package installs the `mh` executable.
    ```
 
 From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on your
-staged files without a commit, and `mh uninstall` to remove the hooks.
+staged files without a commit, and `mh uninstall` to remove the hooks. To
+[skip hooks for one command](docs/git-hooks.md#skip-hooks-for-one-command), set `MH_HOOKS`, for example
+`MH_HOOKS=off git rebase main`.
 
 ## Recipes
 

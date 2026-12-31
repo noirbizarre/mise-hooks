@@ -8,6 +8,7 @@ use miette::Diagnostic;
 use miette_console::{Marked, code, command, identifier};
 use thiserror::Error;
 
+use crate::filter::VARIABLE;
 use crate::mise::{ENVIRONMENT, MINIMUM_VERSION};
 use crate::tags::{Event, FilePolicy};
 
@@ -138,6 +139,29 @@ pub(crate) enum Error {
         command: String,
         /// What Git wrote on its standard error.
         message: String,
+    },
+
+    /// The variable that selects the events has an unknown value.
+    #[error("{} has the invalid value {}", code(VARIABLE), code(.value))]
+    #[diagnostic(
+        code(mise_hooks::filter::invalid),
+        help(
+            "use {}, {} or {}, with one or more of {}, {} and {} separated by commas; \
+             to run every hook, unset the variable",
+            code("off"),
+            code("only:<events>"),
+            code("skip:<events>"),
+            code("pre-commit"),
+            code("commit-msg"),
+            code("pre-push")
+        ),
+        url(
+            "https://github.com/noirbizarre/mise-hooks/blob/main/docs/git-hooks.md#skip-hooks-for-one-command"
+        )
+    )]
+    InvalidFilter {
+        /// As written.
+        value: String,
     },
 
     /// The worktree cannot be entered.

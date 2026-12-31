@@ -13,6 +13,7 @@ mod content;
 mod discovery;
 mod dispatch;
 mod error;
+mod filter;
 mod git;
 mod install;
 mod list;

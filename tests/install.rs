@@ -53,6 +53,77 @@ fn installed_hooks_run_on_every_event() {
     assert!(push.contains("ran pre-push"), "{push}");
 }
 
+#[rstest]
+#[case::unset(None, true, true)]
+#[case::empty(Some(""), true, true)]
+#[case::off(Some("off"), false, false)]
+#[case::only(Some("only:commit-msg"), false, true)]
+#[case::skip(Some("skip:commit-msg"), true, false)]
+fn the_environment_selects_the_events_of_a_commit(
+    #[case] value: Option<&str>,
+    #[case] pre_commit: bool,
+    #[case] commit_msg: bool,
+) {
+    let (sandbox, repo) = repository();
+    sandbox.mh_ok(&repo, &["install"]);
+    let config = sandbox.config(&repo);
+
+    let mut commit = sandbox.git_command(&repo, &["commit", "--allow-empty", "-m", "test"]);
+    if let Some(value) = value {
+        commit.env("MH_HOOKS", value);
+    }
+    let assert = commit.assert().success();
+
+    let output = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+    for (event, runs) in [("pre-commit", pre_commit), ("commit-msg", commit_msg)] {
+        assert_eq!(output.contains(&format!("ran {event}")), runs, "{output}");
+        // A check is never skipped in silence.
+        let skipped = format!("{event} skipped by MH_HOOKS=");
+        assert_eq!(output.contains(&skipped), !runs, "{output}");
+    }
+    assert_eq!(sandbox.config(&repo), config);
+}
+
+#[test]
+fn an_invalid_selection_of_events_stops_the_commit() {
+    let (sandbox, repo) = repository();
+    sandbox.mh_ok(&repo, &["install"]);
+
+    sandbox
+        .git_command(&repo, &["commit", "--allow-empty", "-m", "test"])
+        .env("MH_HOOKS", "skip:lint")
+        .assert()
+        .failure()
+        .stderr(contains("mise_hooks::filter::invalid").and(contains(HOOK_RAN).not()));
+}
+
+#[test]
+fn a_skipped_push_with_many_refs_succeeds() {
+    let (sandbox, repo) = repository();
+    sandbox.mh_ok(&repo, &["install"]);
+    // More than a pipe holds: Git is still writing the refs when `mh`, which
+    // does not read them, exits.
+    let refs: String = (0..2000)
+        .map(|index| format!("create refs/heads/a-long-name-for-a-branch-{index} HEAD\n"))
+        .collect();
+    sandbox
+        .git_command(&repo, &["update-ref", "--stdin"])
+        .write_stdin(refs)
+        .assert()
+        .success();
+    let remote = sandbox.path("remote.git");
+    let remote = remote.to_str().unwrap();
+    sandbox.git(&repo, &["init", "--quiet", "--bare", remote]);
+
+    sandbox
+        .git_command(&repo, &["push", "--quiet", "--all", remote])
+        .env("MH_HOOKS", "skip:pre-push")
+        .assert()
+        .success()
+        .stdout(contains("ran pre-push").not())
+        .stderr(contains("pre-push skipped by MH_HOOKS=skip:pre-push"));
+}
+
 #[test]
 fn a_failing_task_stops_the_commit() {
     let (sandbox, repo) = Sandbox::with_repository();

@@ -38,9 +38,13 @@ checks is a comment, and it will be violated.
    `paths_are_matched_as_mise_does` in `src/sources.rs` and
    `a_file_changed_again_is_checked_again` in `tests/run.rs`. A file that a task modified
    is checked again without Mise's cache. Enforced by
-   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`
+   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`.
+   An event skipped by `MH_HOOKS` writes a message, and an invalid value is an error. Enforced by
+   `the_environment_selects_the_events_of_a_commit` and
+   `an_invalid_selection_of_events_stops_the_commit` in `tests/install.rs`
    ([ADR-007](docs/adr/007-sources-follow-the-freshness-rules-of-mise.md),
-   [ADR-010](docs/adr/010-modified-files-are-checked-again-without-the-cache.md)).
+   [ADR-010](docs/adr/010-modified-files-are-checked-again-without-the-cache.md),
+   [ADR-016](docs/adr/016-an-environment-variable-selects-the-events.md)).
 6. **`mh run` never changes the user's files or index.** It reports what tasks modify.
    Enforced by `a_task_that_modifies_a_staged_file_stops_the_commit` in `tests/run.rs`
    ([ADR-009](docs/adr/009-a-modified-staged-file-stops-the-commit.md)).
@@ -66,6 +70,7 @@ src/
 ├── install.rs  `mh install` and `mh uninstall`
 ├── list.rs     `mh list`
 ├── dispatch.rs `mh run`: from an event to the tasks Mise runs
+├── filter.rs   `MH_HOOKS`: the events that run their tasks
 ├── discovery.rs the tasks that opt into hooks
 ├── check.rs    `mh check`: the usual checks, as commands for tasks
 ├── content.rs  the checks of `mh check` that can correct a file
