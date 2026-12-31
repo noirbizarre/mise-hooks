@@ -55,11 +55,19 @@ fn print_section(event: Event, tasks: &[(&HookTask, FilePolicy)]) {
             FilePolicy::All => "all files",
             FilePolicy::None => "no files",
         };
+        let mut filters = task.sources.join(", ");
+        if !task.types().is_empty() {
+            // Without sources, the types take their place in the column.
+            if !filters.is_empty() {
+                filters.push_str("  ");
+            }
+            filters.push_str(&format!("types: {}", task.types()));
+        }
         // Padded to the longest of the three, so that sources line up.
         let line = format!(
             "  {}  {files:<12}  {}",
             style(name).cyan(),
-            style(task.sources.join(", ")).dim()
+            style(filters).dim()
         );
         println!("{}", line.trim_end());
     }

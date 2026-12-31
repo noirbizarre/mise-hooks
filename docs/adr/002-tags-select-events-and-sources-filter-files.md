@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-015](015-type-tags-narrow-the-sources.md) supersedes the rule that `sources` is the only file filter.
 
 ## Context
 

@@ -20,6 +20,7 @@ mod mise;
 mod recheck;
 mod sources;
 mod tags;
+mod types;
 
 use cli::{Cli, Command};
 

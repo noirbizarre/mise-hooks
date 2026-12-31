@@ -19,7 +19,8 @@ When a developer commits:
 
 1. Git runs the `pre-commit` hook, which starts `mh run pre-commit`.
 2. `mh` asks Mise for the tasks of the project, and Git for the staged files.
-3. `mh` keeps the tasks tagged `hook:pre-commit` whose `sources` match a staged file.
+3. `mh` keeps the tasks tagged `hook:pre-commit` whose `sources` and [file types](hook-tags.md#type-tags) match a
+   staged file.
 4. `mh` starts Mise once, with these tasks and their files.
 5. Git creates the commit if all the tasks succeed.
 
@@ -28,6 +29,9 @@ When a developer commits:
 Mise uses the `sources` of a task to skip it when nothing changed, and to run it again with `mise watch`. mise-hooks
 uses the same list to decide whether a commit concerns the task, and which files to pass. There is no second list of
 patterns to maintain. [Hook tags](hook-tags.md#paths-and-patterns) describes the patterns.
+
+Some `sources` are not files to check, such as the configuration of a linter. Add a [type tag](hook-tags.md#type-tags) to
+run the task on a commit only for the files that it checks. Mise still uses the complete list.
 
 ## Where to declare tools
 

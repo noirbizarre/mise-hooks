@@ -444,6 +444,62 @@ pub(crate) enum Error {
         policy: FilePolicy,
     },
 
+    /// A `hook:types:` tag names no type that a file name can reveal.
+    #[error("task {} has the unknown file type {}", identifier(.task), code(.tag))]
+    #[diagnostic(
+        code(mise_hooks::tags::unknown_file_type),
+        help(
+            "use a type that pre-commit identifies from the name of a file, such as {} or {}; \
+             to select other files, declare patterns in the task's {}",
+            code("hook:types:python"),
+            code("hook:types:rust"),
+            code("sources")
+        ),
+        url("https://github.com/noirbizarre/mise-hooks/blob/main/docs/hook-tags.md#type-tags")
+    )]
+    UnknownFileType {
+        /// The task carrying the tag.
+        task: String,
+        /// The whole tag, as written.
+        tag: String,
+    },
+
+    /// A `hook:types:` tag on a task no event triggers.
+    #[error("task {} is limited to file types ({types}) but has no hook event", identifier(.task))]
+    #[diagnostic(
+        code(mise_hooks::tags::file_type_without_event),
+        help(
+            "add {}, or remove the {} tags",
+            code("hook:pre-commit"),
+            code("hook:types")
+        )
+    )]
+    FileTypeWithoutEvent {
+        /// The task carrying the tags.
+        task: String,
+        /// The types, as written.
+        types: String,
+    },
+
+    /// A `hook:types:` tag that filters nothing on any event of the task.
+    #[error("task {} is limited to file types ({types}), but its hooks have no files to filter", identifier(.task))]
+    #[diagnostic(
+        code(mise_hooks::tags::file_type_without_effect),
+        help(
+            "remove the {} tags, add {} to pass the tracked files of these types, \
+             or run the task on {}",
+            code("hook:types"),
+            code("hook:files:all"),
+            code("hook:pre-commit")
+        )
+    )]
+    FileTypeWithoutEffect {
+        /// The task carrying the tags.
+        task: String,
+        /// The types, as written.
+        types: String,
+    },
+
     /// A tag tries to filter files.
     #[error("task {} filters files with the tag {}", identifier(.task), code(.tag))]
     #[diagnostic(

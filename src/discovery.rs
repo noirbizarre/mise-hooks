@@ -5,12 +5,20 @@ use std::ops::Deref;
 use crate::error::Result;
 use crate::mise::Task;
 use crate::tags::{Event, FilePolicy, HookTags};
+use crate::types::FileTypes;
 
 /// A task that runs on at least one event.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct HookTask {
     task: Task,
     tags: HookTags,
+}
+
+impl HookTask {
+    /// The types of files the task is limited to.
+    pub(crate) const fn types(&self) -> &FileTypes {
+        self.tags.types()
+    }
 }
 
 impl Deref for HookTask {

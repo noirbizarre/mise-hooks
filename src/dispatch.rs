@@ -192,14 +192,18 @@ fn arguments(
 ) -> Result<Option<Vec<String>>> {
     let location = Location::new(root, &task.dir);
     let sources = Sources::new(task, &location)?;
+    let types = task.types();
+    // The same file has to satisfy both: a source of another type must not
+    // start the task on behalf of a file that is not a source.
+    let concerns = |path: &Path| sources.contains(path) && types.contains(path);
 
-    // Only `pre-commit` has a list of changes to compare with the sources.
-    // A task with neither files nor sources has nothing to be compared with.
-    let unconditional = policy == FilePolicy::None && !sources.is_declared();
+    // Only `pre-commit` has a list of changes to compare with the filters.
+    // A task with neither files nor filters has nothing to be compared with.
+    let unconditional = policy == FilePolicy::None && !sources.is_declared() && types.is_empty();
     if event == Event::PreCommit
         && !unconditional
         // Deletions count: a remaining file may depend on the deleted one.
-        && !files.staged.iter().any(|file| sources.contains(&file.path))
+        && !files.staged.iter().any(|file| concerns(&file.path))
     {
         return Ok(None);
     }
@@ -211,13 +215,13 @@ fn arguments(
             .iter()
             .filter(|file| !file.deleted)
             .map(|file| file.path.as_path())
-            .filter(|path| sources.contains(path) && is_file(path))
+            .filter(|path| concerns(path) && is_file(path))
             .collect(),
         FilePolicy::All => files
             .tracked
             .iter()
             .map(PathBuf::as_path)
-            .filter(|path| sources.contains(path) && is_file(path))
+            .filter(|path| concerns(path) && is_file(path))
             .collect(),
     };
     // Many tools check the whole project when they receive no file.
