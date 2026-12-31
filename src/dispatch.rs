@@ -25,10 +25,15 @@ const PUSH_REMOTE: &str = "MH_PUSH_REMOTE";
 const PUSH_URL: &str = "MH_PUSH_URL";
 const PUSH_REFS_FILE: &str = "MH_PUSH_REFS_FILE";
 
+/// Whether a hook started this process, through one of its tasks.
+pub(crate) fn in_a_hook() -> bool {
+    env::var_os(EVENT).is_some()
+}
+
 /// Run the tasks of `event`, and return the exit code of Mise.
 pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
     let root = git::worktree()?;
-    let context = Context::new(event, args)?;
+    let context = Context::new(event, args, &root)?;
     // Everything below is relative to the worktree. Git already starts hooks
     // there, but a user can run this command from any directory.
     env::set_current_dir(&root).map_err(|reason| Error::Directory {
@@ -91,7 +96,7 @@ struct Context {
 }
 
 impl Context {
-    fn new(event: Event, args: &[OsString]) -> Result<Self> {
+    fn new(event: Event, args: &[OsString], root: &Path) -> Result<Self> {
         let mut variables = vec![
             (EVENT, Some(OsString::from(event.name()))),
             // `None` removes the variable: a hook can start another one.
@@ -105,6 +110,11 @@ impl Context {
             if let Some(path) = env::var_os(name) {
                 variables.push((name, Some(absolute(&path))));
             }
+        }
+        // Git only sets the first one in a linked worktree. It would then take
+        // the directory of a task for the root, and list files that do not exist.
+        if env::var_os("GIT_DIR").is_some() && env::var_os("GIT_WORK_TREE").is_none() {
+            variables.push(("GIT_WORK_TREE", Some(root.into())));
         }
 
         let mut set = |name, value: Option<OsString>| {

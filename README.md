@@ -99,7 +99,44 @@ staged files without a commit, and `mh uninstall` to remove the hooks.
 ## Recipes
 
 Copy these tasks to replace the hooks that [pre-commit](https://github.com/pre-commit/pre-commit-hooks) and
-[prek](https://prek.j178.dev/builtin/) provide. Each task also runs with `mise run`, and [in CI](docs/ci.md).
+[prek](https://prek.j178.dev/reference/built-in-hooks/) provide. Each task also runs with `mise run`, and
+[in CI](docs/ci.md).
+
+### Checks included in `mh`
+
+`mh check` needs no other tool, and works in the same way on Linux, macOS and Windows. It requires a version of
+mise-hooks later than 0.1.0.
+
+| pre-commit or prek hook | Command |
+|---|---|
+| `check-added-large-files` | [`mh check large-files`](docs/checks.md#large-files) |
+| `check-merge-conflict` | [`mh check conflicts`](docs/checks.md#conflicts) |
+| `forbid-new-submodules` | [`mh check new-submodules`](docs/checks.md#new-submodules) |
+| `no-commit-to-branch` | [`mh check branch`](docs/checks.md#branch) |
+
+Declare a task for each check that the project needs:
+
+```toml
+[tasks."check:large-files"]
+run = "mh check large-files --max-size 500"
+tags = ["hook:pre-commit"]
+
+[tasks."check:conflicts"]
+run = "mh check conflicts"
+tags = ["hook:pre-commit"]
+
+[tasks."check:branch"]
+run = "mh check branch --branch main"
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks."check:new-submodules"]
+run = "mh check new-submodules"
+tags = ["hook:pre-commit", "hook:files:none"]
+```
+
+[Checks](docs/checks.md) describes the options, and the differences from pre-commit and prek.
+
+### Checks from other tools
 
 **`trailing-whitespace`, `mixed-line-ending`:** [editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker)
 corrects the files, according to the `.editorconfig` file of the project. It also adds a missing newline at the end of a
@@ -117,22 +154,6 @@ tags = ["hook:pre-commit"]
 ```toml
 [tasks."check:blank-lines"]
 run = "! git diff --cached --check $(git hash-object -t tree /dev/null) | grep 'new blank line at EOF'"
-tags = ["hook:pre-commit", "hook:files:none"]
-```
-
-**`check-merge-conflict`**
-
-```toml
-[tasks."check:conflicts"]
-run = "! git grep --cached -nE '^(<{7}|>{7})( |$)'"
-tags = ["hook:pre-commit", "hook:files:none"]
-```
-
-**`check-added-large-files`:** this task checks all the tracked files. The limit is 500 KiB.
-
-```toml
-[tasks."check:large-files"]
-run = "git ls-files --format='%(objectsize) %(path)' | awk '$1 > 500 * 1024 { print; found = 1 } END { exit found }'"
 tags = ["hook:pre-commit", "hook:files:none"]
 ```
 
@@ -183,12 +204,14 @@ project, because Mise must install it before them:
 uv = "latest"
 ```
 
-The commands that contain `$`, `!` or `|` need a POSIX shell. On Windows, add `shell = "bash -c"` to these tasks.
+The `end-of-file-fixer`, `check-json` and `commitizen` recipes need a POSIX shell. On Windows, add `shell = "bash -c"` to
+these tasks.
 
 ## Documentation
 
 - [How it works](docs/how-it-works.md): what Mise does, what mise-hooks does, and where to declare tools
 - [Hook tags](docs/hook-tags.md): all the tags, the patterns in `sources` and the information that tasks receive
+- [Checks](docs/checks.md): the usual checks that `mh check` provides, such as conflict markers and large files
 - [Git hooks](docs/git-hooks.md): worktrees, failures, automatic installation, limitations and troubleshooting
 - [CI](docs/ci.md): run the same tasks in GitHub Actions or another CI service
 - [Python example](examples/python): a complete project to copy

@@ -62,6 +62,7 @@ src/
 ├── list.rs     `mh list`
 ├── dispatch.rs `mh run`: from an event to the tasks Mise runs
 ├── discovery.rs the tasks that opt into hooks
+├── check.rs    `mh check`: the usual checks, as commands for tasks
 ├── recheck.rs  the files to check again without Mise's cache
 ├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise

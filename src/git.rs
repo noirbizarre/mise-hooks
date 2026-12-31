@@ -172,6 +172,120 @@ fn parse_raw_diff(output: &[u8]) -> Vec<StagedFile> {
     files
 }
 
+/// The submodules that the commit adds, relative to the worktree.
+pub(crate) fn new_submodules() -> Result<Vec<PathBuf>> {
+    let output = bytes(&[
+        "diff",
+        "--cached",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-relative",
+        "--no-ext-diff",
+        // The configuration and `.gitmodules` can hide submodules.
+        "--ignore-submodules=none",
+    ])?;
+    Ok(parse_new_submodules(&output))
+}
+
+/// Same format as [`parse_raw_diff`]. A file replaced by a submodule counts.
+fn parse_new_submodules(output: &[u8]) -> Vec<PathBuf> {
+    let mut fields = output.split(|byte| *byte == 0);
+    let mut submodules = Vec::new();
+    while let (Some(change), Some(path)) = (fields.next(), fields.next()) {
+        let change = String::from_utf8_lossy(change);
+        let mut modes = change.trim_start_matches(':').split(' ');
+        let (old_mode, new_mode) = (modes.next(), modes.next());
+        if new_mode == Some(SUBMODULE) && old_mode != Some(SUBMODULE) {
+            submodules.push(path_from(path));
+        }
+    }
+    submodules
+}
+
+/// The current branch, or `None` when `HEAD` is detached.
+pub(crate) fn branch() -> Result<Option<String>> {
+    // Not `--short`, which writes `heads/main` when a tag is also named `main`.
+    let args = ["symbolic-ref", "--quiet", "HEAD"];
+    let output = run(&args)?;
+    if output.status.code() == Some(1) {
+        return Ok(None);
+    }
+    let name = check(&args, &output)?;
+    let name = name.trim_end_matches(['\r', '\n']);
+    Ok(Some(
+        name.strip_prefix("refs/heads/").unwrap_or(name).to_owned(),
+    ))
+}
+
+/// A file in the index.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct IndexedFile {
+    /// Relative to the current directory.
+    pub(crate) path: PathBuf,
+    /// In bytes, as Git stores it.
+    pub(crate) size: u64,
+}
+
+/// The files of the index among `paths`, without submodules. Without `paths`,
+/// all the ones of the current directory.
+pub(crate) fn indexed_files(paths: &[PathBuf]) -> Result<Vec<IndexedFile>> {
+    let output = Command::new("git")
+        .args([
+            // A name such as `[a].py` is not a pattern.
+            "--literal-pathspecs",
+            "ls-files",
+            "-z",
+            "--format=%(objectmode) %(objectsize) %(path)",
+            // Otherwise, a misspelled path would be a check that finds nothing.
+            "--error-unmatch",
+            "--",
+        ])
+        .args(paths)
+        .env("LC_ALL", "C")
+        .output()
+        .map_err(not_started)?;
+    if !output.status.success() {
+        let message = String::from_utf8_lossy(&output.stderr);
+        if let Some(path) = unmatched(&message) {
+            return Err(Error::NotTracked {
+                path: path.to_owned(),
+            });
+        }
+    }
+    check(&["ls-files"], &output)?;
+
+    let mut files = parse_index(&output.stdout);
+    // A file in conflict has one entry per version.
+    files.dedup_by(|a, b| a.path == b.path);
+    Ok(files)
+}
+
+/// The path in `error: pathspec '<path>' did not match any file(s) known to git`.
+fn unmatched(message: &str) -> Option<&str> {
+    let (_, rest) = message.split_once("pathspec '")?;
+    let (path, _) = rest.split_once("' did not match")?;
+    Some(path)
+}
+
+/// Parse `<mode> <size> <path>`. A submodule has no size.
+fn parse_index(output: &[u8]) -> Vec<IndexedFile> {
+    output
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| {
+            let mut fields = entry.splitn(3, |byte| *byte == b' ');
+            let mode = fields.next()?;
+            let size = String::from_utf8_lossy(fields.next()?);
+            let path = path_from(fields.next()?);
+            (mode != SUBMODULE.as_bytes()).then_some(())?;
+            Some(IndexedFile {
+                path,
+                size: size.parse().ok()?,
+            })
+        })
+        .collect()
+}
+
 /// The files in the index, without submodules.
 pub(crate) fn tracked_files() -> Result<Vec<PathBuf>> {
     let output = bytes(&["ls-files", "--stage", "-z"])?;
@@ -255,10 +369,14 @@ fn run(args: &[&str]) -> Result<Output> {
         // Messages are compared below, and Git translates them.
         .env("LC_ALL", "C")
         .output()
-        .map_err(|reason| match reason.kind() {
-            io::ErrorKind::NotFound => Error::GitNotFound,
-            _ => Error::GitNotStarted { reason },
-        })
+        .map_err(not_started)
+}
+
+fn not_started(reason: io::Error) -> Error {
+    match reason.kind() {
+        io::ErrorKind::NotFound => Error::GitNotFound,
+        _ => Error::GitNotStarted { reason },
+    }
 }
 
 fn check(args: &[&str], output: &Output) -> Result<String> {
@@ -293,6 +411,31 @@ mod tests {
         #[case] expected: Option<(u32, u32)>,
     ) {
         assert_eq!(parse_version(version), expected);
+    }
+
+    #[test]
+    fn only_added_submodules_are_new() {
+        let output = b":000000 160000 0000000 1111111 A\0added\0\
+            :100644 160000 1111111 2222222 T\0replaced\0\
+            :160000 160000 1111111 2222222 M\0updated\0\
+            :160000 000000 1111111 0000000 D\0removed\0\
+            :000000 100644 0000000 1111111 A\0file\0";
+
+        assert_eq!(
+            parse_new_submodules(output),
+            [PathBuf::from("added"), PathBuf::from("replaced")]
+        );
+    }
+
+    #[test]
+    fn a_path_of_the_index_keeps_its_spaces_and_submodules_are_left_out() {
+        assert_eq!(
+            parse_index(b"100644 12 a  b\x00160000 - module\0"),
+            [IndexedFile {
+                path: PathBuf::from("a  b"),
+                size: 12,
+            }]
+        );
     }
 
     #[test]

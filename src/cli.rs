@@ -5,8 +5,9 @@
 //! the argument definitions without running the program.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
 use crate::tags::Event;
 
@@ -60,6 +61,59 @@ pub enum Command {
         #[arg(last = true)]
         args: Vec<OsString>,
     },
+
+    /// Run one of the usual checks of a repository.
+    ///
+    /// Use it as the command of a Mise task. mise-hooks does not run a check that no task declares.
+    Check {
+        /// The check to run.
+        #[command(subcommand)]
+        check: Check,
+    },
+}
+
+/// The checks.
+#[derive(Debug, Subcommand)]
+pub enum Check {
+    /// Find the conflict markers that a merge left in files.
+    Conflicts {
+        #[command(flatten)]
+        files: Files,
+    },
+
+    /// Find the files that are larger than a limit.
+    ///
+    /// The size is the one that Git stores, so a file in Git LFS only counts as its pointer.
+    LargeFiles {
+        /// The largest size allowed, in KiB.
+        #[arg(long, value_name = "KIB", default_value_t = 500)]
+        max_size: u64,
+        #[command(flatten)]
+        files: Files,
+    },
+
+    /// Refuse a commit that adds a submodule. Existing submodules are allowed.
+    NewSubmodules,
+
+    /// Refuse to commit directly to protected branches.
+    ///
+    /// Only checks during a Git hook: CI also runs on these branches, after the merge.
+    Branch {
+        /// A protected branch, or a pattern such as `release/*`. Repeat for more.
+        #[arg(long = "branch", value_name = "GLOB", default_values = ["main", "master"])]
+        branches: Vec<String>,
+    },
+}
+
+/// The files that a check reads.
+#[derive(Debug, Args)]
+pub struct Files {
+    /// The files to check. By default, all the files that Git tracks in the current directory.
+    #[arg(value_name = "FILE")]
+    pub paths: Vec<PathBuf>,
+    /// Files to leave out, with the syntax of `.gitignore`. Repeat for more.
+    #[arg(long, value_name = "GLOB")]
+    pub exclude: Vec<String>,
 }
 
 #[cfg(test)]
