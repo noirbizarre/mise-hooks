@@ -134,18 +134,12 @@ wait_for = { task = "format:md", optional = true }
 sources = ["**/*.md", ".config/rumdl.toml"]
 tags = ["hook:pre-commit"]
 
-[tasks.snapshots]
-description = "Review and update insta snapshots interactively"
-# cargo-insta is declared here as only used once by this task
-tools = { "cargo:cargo-insta" = "latest" }
-run = "cargo insta review"
-
 [tasks.check]
 description = "Run every check that does not modify the working tree"
 depends = ["format:check", "lint", "lint:actions", "lint:md", "spell", "test"]
 
 [tasks.ci]
-description = "Everything CI runs, locally"
+description = "Run the comprehensive local checks (CI also covers other platforms and the release setup)"
 depends = ["check"]
 
 # --- mise-hooks itself ---------------------------------------------------

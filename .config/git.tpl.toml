@@ -25,6 +25,7 @@ docs = false
 gh_ship_token_mode = "app"
 homebrew = true
 homebrew_tap = "noirbizarre/homebrew-tap"
+insta = false
 keywords = "mise,git,hooks,pre-commit,cli"
 kind = "binary"
 logos = []

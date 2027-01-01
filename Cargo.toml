@@ -33,8 +33,9 @@ categories = ["command-line-utilities", "development-tools"]
 # is mapped by hand, from that same catalogue — one override per selected
 # target, so this list never drifts from the publish matrix.
 #
-# `pkg-fmt = "bin"`: the publish workflow uploads the raw executable, not an
-# archive — see publish-release.yaml's "Build and stage the asset" step.
+# `pkg-fmt = "bin"`: these URLs point at the raw executables the publish workflow
+# uploads, not at a release archive — see publish-release.yaml's "Build and stage
+# the asset" step.
 [package.metadata.binstall]
 pkg-fmt = "bin"
 
@@ -96,17 +97,19 @@ strip = true
 # favour of the project if `git tpl update` ever touches it.
 
 [dependencies]
-# Errors & diagnostics. `thiserror` for typed errors inside the library,
-# `miette` to describe them, `miette-console` to render them at the binary edge.
-# It replaces the `fancy` feature and shares its styles with the `console` output.
+# Errors & diagnostics. `thiserror` for typed errors, `miette` for the help
+# and codes they carry.
 thiserror = "2"
 miette = "7"
-miette-console = "0.1"
 
 # CLI
-clap = { version = "4", features = ["derive", "env", "wrap_help"] }
+clap = { version = "4", features = ["derive", "wrap_help"] }
+# Renders the diagnostics in the terminal, in place of miette's `fancy` feature.
+miette-console = "0.3"
+# Decides when help, errors and diagnostics are colored, from the options and the environment.
+console-colors = { version = "0.3", features = ["clap"] }
+# Styles and aligns the output of the commands.
 console = "0.16"
-demand = "2"
 
 # Configuration & serialisation
 serde = { version = "1", features = ["derive"] }
@@ -127,6 +130,5 @@ prek-identify = { version = "0.6.2", git = "https://github.com/j178/prek", rev =
 [dev-dependencies]
 assert_cmd = "2"
 predicates = "3"
-insta = { version = "1", features = ["filters"] }
 rstest = "0.29"
 pretty_assertions = "1"
