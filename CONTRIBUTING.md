@@ -142,6 +142,7 @@ profile/target options.
 
 | Command | What it does |
 |---|---|
+| `mise default` | Format, lint, build and test |
 | `mise build` | Build the project |
 | `mise cli` | Run `mh` from source (passes flags through) |
 | `mise test` | Run the tests (accepts nextest selectors) |
@@ -152,11 +153,11 @@ profile/target options.
 | `mise lint:actions` | actionlint over the workflows |
 | `mise lint:md` | Check all project Markdown except the generated root CHANGELOG.md |
 | `mise spell` | typos |
-| `mise snapshots` | Review pending insta snapshots |
 | `mise check` | Everything that does not modify the working tree |
 | `mise ci` | `check` |
 | `mise changelog` | Preview the changelog for unreleased commits |
 | `mise release` | Show the version the next release would take |
+| `mise ship:validate` | Check the release setup with the `gh ship` extension |
 | `mise tpl:update` | Bring the rendered template ref up to date |
 | `mise tpl:diff` | Show what merging the template would change |
 | `mise tpl:merge` | Merge the updated rendered template |
