@@ -8,6 +8,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+use console_colors::{ColorLevel, ColorSupport, Source, Stream, detect_stream};
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
@@ -53,6 +54,10 @@ pub(crate) fn tasks() -> Result<Vec<Task>> {
         .arg("--hidden")
         // Hooks depend on the project alone, so a team shares the same ones.
         .arg("--no-global")
+        // This output is read below, and styles would split the text to find.
+        // Removed too, because Mise can give it priority over `NO_COLOR`.
+        .env("NO_COLOR", "1")
+        .env_remove("CLICOLOR_FORCE")
         .output()
         .map_err(not_started)?;
 
@@ -103,7 +108,8 @@ pub(crate) fn run(
         }
         command.arg(task.task).args(&task.args);
     }
-    for (name, value) in variables {
+    let color = color_variables(detect_stream(Stream::Stdout));
+    for (name, value) in variables.iter().chain(&color) {
         match value {
             Some(value) => command.env(name, value),
             None => command.env_remove(name),
@@ -117,6 +123,48 @@ pub(crate) fn run(
         Some(code) => ExitCode::from(code),
         None => ExitCode::FAILURE,
     })
+}
+
+/// The variables that make Mise and the tasks follow an explicit color choice.
+///
+/// Mise has no color option and ignores `FORCE_COLOR`, so it would otherwise
+/// not always agree with `mh`. `None` removes the variable.
+fn color_variables(support: ColorSupport) -> Vec<(&'static str, Option<OsString>)> {
+    match support.source() {
+        Source::Choice
+        | Source::NoColor
+        | Source::ForceColor
+        | Source::CliColorForce
+        | Source::CliColorDisabled => {}
+        // The user chose nothing, and each tool knows best what its output is.
+        _ => return Vec::new(),
+    }
+    if !support.has_color() {
+        return vec![
+            ("NO_COLOR", Some("1".into())),
+            // Some tools give them priority over `NO_COLOR`.
+            ("FORCE_COLOR", None),
+            ("CLICOLOR_FORCE", None),
+        ];
+    }
+
+    let mut variables = vec![("CLICOLOR_FORCE", Some("1".into()))];
+    // `--color` wins over the variables, which the tasks would still receive.
+    if support.source() == Source::Choice {
+        // `FORCE_COLOR` also sets a maximum, so a lower number would remove
+        // colors that the terminal has.
+        let level = match support.level() {
+            ColorLevel::TrueColor => "3",
+            ColorLevel::Ansi256 => "2",
+            ColorLevel::None | ColorLevel::Ansi8 | ColorLevel::Ansi16 => "1",
+        };
+        variables.extend([
+            ("FORCE_COLOR", Some(level.into())),
+            ("MISE_COLOR", Some("1".into())),
+            ("NO_COLOR", None),
+        ]);
+    }
+    variables
 }
 
 fn not_started(reason: io::Error) -> Error {
