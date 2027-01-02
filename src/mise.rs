@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 use console_colors::{ColorLevel, ColorSupport, Source, Stream, detect_stream};
 use serde::Deserialize;
 use serde_json::Value;
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempPath};
 
 use crate::error::{Error, Result};
 use crate::progress::{Event, Events, Status};
@@ -178,7 +178,7 @@ pub(crate) struct Run {
     child: Child,
     events: Events,
     /// Where Mise writes its report when it ends.
-    report: NamedTempFile,
+    report: TempPath,
     /// The standard error of Mise, unless it goes to the terminal.
     messages: Option<NamedTempFile>,
     started: SystemTime,
@@ -201,7 +201,10 @@ pub(crate) enum Step {
 /// runs them in parallel.
 pub(crate) fn start(tasks: &[Invocation], options: &Options) -> Result<Run> {
     let temporary = |reason| Error::RunFiles { reason };
-    let report = NamedTempFile::with_prefix("mh-report-").map_err(temporary)?;
+    // Closed here: Mise replaces the file, which Windows refuses while it is open.
+    let report = NamedTempFile::with_prefix("mh-report-")
+        .map_err(temporary)?
+        .into_temp_path();
     let messages = if options.live {
         None
     } else {
@@ -216,7 +219,7 @@ pub(crate) fn start(tasks: &[Invocation], options: &Options) -> Result<Run> {
         // Not `silent`, which also hides the start and the end of the tasks.
         .args(["--output", "prefix"])
         .arg("--report-file")
-        .arg(report.path())
+        .arg(&report)
         // The output of each task, whole and apart from the others.
         .env("MISE_TASK_LOGS", "1")
         // Left in the user's shell, they would hide the progress of every task.
@@ -272,7 +275,7 @@ impl Run {
     /// How each task ended, in the order they started. `None` when Mise did not
     /// write its report, or not the expected one.
     pub(crate) fn report(&self) -> Option<Vec<TaskReport>> {
-        let content = fs::read(self.report.path()).ok()?;
+        let content = fs::read(&self.report).ok()?;
         parse_report(&content)
     }
 
