@@ -139,3 +139,9 @@ assert_cmd = "2"
 predicates = "3"
 rstest = "0.29"
 pretty_assertions = "1"
+
+[target.'cfg(unix)'.dev-dependencies]
+# Opens the terminal in which the tests run `mh`.
+rustix = { version = "1", features = ["pty", "termios"] }
+# Gives the screens that a user views on that terminal.
+vt100 = "0.16"

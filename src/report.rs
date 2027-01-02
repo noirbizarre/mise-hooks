@@ -488,6 +488,40 @@ mod tests {
         assert_eq!(format_duration(duration), expected);
     }
 
+    struct NoDetails;
+
+    impl Details for NoDetails {
+        fn log(&self, _: &str) -> Option<String> {
+            Some(String::new())
+        }
+
+        fn messages(&self) -> String {
+            String::new()
+        }
+    }
+
+    #[rstest]
+    #[case::failure_first(Status::Failed, Status::Passed, "1 failed")]
+    #[case::failure_last(Status::Passed, Status::Failed, "1 failed")]
+    #[case::cancelled_last(Status::Passed, Status::Cancelled, "1 cancelled")]
+    fn the_worst_result_of_a_task_that_ran_twice_counts(
+        #[case] first: Status,
+        #[case] second: Status,
+        #[case] expected: &str,
+    ) {
+        let mut display = Display::new(Mode::Lines, [("lint", true)].into_iter());
+        let report = [first, second].map(|status| TaskReport {
+            name: "lint".into(),
+            status,
+            duration: None,
+        });
+
+        display.finish(&report, true, &NoDetails).unwrap();
+
+        let totals = display.totals();
+        assert_eq!(strip_ansi_codes(&totals), expected);
+    }
+
     #[test]
     fn the_messages_of_a_task_are_separated_from_the_others() {
         let messages = "mise WARN slow\n\x1b[31m[lint]\x1b[0m not found\n[lint:md] other\n";
