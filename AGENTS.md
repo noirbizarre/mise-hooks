@@ -40,7 +40,7 @@ checks is a comment, and it will be violated.
    is checked again without Mise's cache. Enforced by
    `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs` and
    `a_push_task_that_read_an_old_version_is_run_again_after_the_commit` in `tests/run_all.rs`
-   ([ADR-017](docs/adr/017-tasks-run-without-an-event.md)).
+   ([ADR-018](docs/adr/018-tasks-run-without-an-event.md)).
    An event skipped by `MH_HOOKS` writes a message, and an invalid value is an error. Enforced by
    `the_environment_selects_the_events_of_a_commit` and
    `an_invalid_selection_of_events_stops_the_commit` in `tests/install.rs`

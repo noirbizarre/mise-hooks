@@ -1,4 +1,4 @@
-# ADR-017: Without an event, `mh` runs the tasks of all the events once
+# ADR-018: Without an event, `mh` runs the tasks of all the events once
 
 ## Status
 
