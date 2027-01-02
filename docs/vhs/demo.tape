@@ -47,7 +47,7 @@ Type "clear"
 Enter
 Type "git commit -am 'Say good morning'"
 Enter
-Wait+Screen@30s /task failed/
+Wait+Screen@30s /1 failed/
 Wait /❯$/
 Sleep 5s
 

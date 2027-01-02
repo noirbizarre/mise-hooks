@@ -18,7 +18,9 @@ mod git;
 mod install;
 mod list;
 mod mise;
+mod progress;
 mod recheck;
+mod report;
 mod sources;
 mod tags;
 mod types;
@@ -48,7 +50,7 @@ fn main() -> ExitCode {
         Command::List { event } => list::run(event).map(|()| ExitCode::SUCCESS),
         Command::Install { repo } => install::install(repo).map(|()| ExitCode::SUCCESS),
         Command::Uninstall { repo } => install::uninstall(repo).map(|()| ExitCode::SUCCESS),
-        Command::Run(run) => dispatch::run(&run),
+        Command::Run(run) => dispatch::run(&run, args.verbose > 0),
         Command::Check { check } => check::run(check).map(|()| ExitCode::SUCCESS),
     };
 

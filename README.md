@@ -33,7 +33,7 @@ that you tagged, passes them the files of the commit, and lets Mise manage the t
 
 ## Installation
 
-Install [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later and
+Install [Mise](https://mise.jdx.dev/getting-started.html) 2027.1.0 or later and
 [Git](https://git-scm.com/downloads) 2.54 or later, then add mise-hooks to the tools of your project:
 
 ```bash

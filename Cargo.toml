@@ -123,10 +123,16 @@ globset = "0.4"
 ignore = "0.4"
 # Hands the refs of `pre-push` to tasks.
 tempfile = "3"
+# Waits for Mise to stop the tasks after Ctrl-C.
+ctrlc = "3"
 # The names and file names of the types in pre-commit and prek. It sets the MSRV.
 # From Git until a release includes j178/prek#3229, which removes `tokio`. Cargo
 # ignores `git` in the package on crates.io, which uses `version`.
 prek-identify = { version = "0.6.2", git = "https://github.com/j178/prek", rev = "762e22bdb64151993b39e4815d810a60a2c10dae" }
+
+[target.'cfg(unix)'.dependencies]
+# Gives Mise the pipe for the progress of the tasks, without `unsafe`.
+rustix = "1"
 
 [dev-dependencies]
 assert_cmd = "2"

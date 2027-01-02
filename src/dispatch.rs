@@ -1,5 +1,6 @@
 //! `mh run`: from a Git event, or a user, to the tasks that Mise runs.
 
+use std::collections::HashSet;
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
@@ -15,8 +16,9 @@ use crate::discovery::{self, HookTask};
 use crate::error::{Error, Result};
 use crate::filter;
 use crate::git::{self, StagedFile};
-use crate::mise::{self, Invocation};
+use crate::mise::{self, Invocation, Step, Task};
 use crate::recheck::Recheck;
+use crate::report::{Display, Mode};
 use crate::sources::{Location, Sources};
 use crate::tags::{Event, FilePolicy};
 
@@ -27,13 +29,16 @@ const PUSH_REMOTE: &str = "MH_PUSH_REMOTE";
 const PUSH_URL: &str = "MH_PUSH_URL";
 const PUSH_REFS_FILE: &str = "MH_PUSH_REFS_FILE";
 
+/// The same as `--verbose`, for the hooks, which Git starts without options.
+const VERBOSE: &str = "MH_VERBOSE";
+
 /// Whether a hook started this process, through one of its tasks.
 pub(crate) fn in_a_hook() -> bool {
     env::var_os(EVENT).is_some()
 }
 
 /// Run the tasks of an event, or of all of them, and return the exit code of Mise.
-pub(crate) fn run(options: &Run) -> Result<ExitCode> {
+pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
     let event = options.event;
     // First, so that a user can still commit when Mise or its configuration is
     // what does not work.
@@ -51,11 +56,13 @@ pub(crate) fn run(options: &Run) -> Result<ExitCode> {
         reason,
     })?;
 
-    let tasks = discovery::hook_tasks(mise::tasks()?)?;
+    let all = mise::tasks()?;
+    let direct = names_of_direct_tasks(&all);
+    let hooks = discovery::hook_tasks(all)?;
     let tasks = match event {
-        Some(event) => discovery::for_event(&tasks, event),
+        Some(event) => discovery::for_event(&hooks, event),
         None => {
-            let selection = discovery::for_events(&tasks, &events);
+            let selection = discovery::for_events(&hooks, &events);
             for task in selection.without_message {
                 eprintln!(
                     "mise-hooks: {} skipped, because there is no commit message to check",
@@ -72,17 +79,20 @@ pub(crate) fn run(options: &Run) -> Result<ExitCode> {
 
     let files = Files::read(options, &tasks)?;
     let mut invocations = Vec::new();
+    let mut observed = Vec::new();
     for (task, policy) in tasks {
         if let Some(args) = arguments(event, task, policy, &files, &root)? {
             invocations.push(Invocation {
                 task: &task.name,
                 args,
             });
+            observed.push((task.name.as_str(), !task.unobserved));
         }
     }
     if invocations.is_empty() {
         return Ok(nothing_to_run(options));
     }
+    mise::require_progress()?;
 
     let before = Snapshot::take(&files.candidates);
     let candidates: Vec<_> = files
@@ -96,7 +106,15 @@ pub(crate) fn run(options: &Run) -> Result<ExitCode> {
     // The message is not among the sources, so Mise would consider a task up to
     // date when only the message changed.
     let force = event == Some(Event::CommitMsg) || recheck.needed;
-    let code = mise::run(&invocations, force, &context.variables)?;
+    // A question that a task asks must stay visible, so the display leaves the
+    // terminal to the tasks.
+    let direct = observed.iter().any(|(name, _)| direct.contains(*name));
+    let mise_options = mise::Options {
+        force,
+        live: verbose || is_verbose() || direct,
+        variables: &context.variables,
+    };
+    let code = follow(&invocations, &mise_options, &observed)?;
 
     // Reported even when a task failed: a formatter often does both.
     let modified = before.modified(&files.candidates)?;
@@ -114,6 +132,69 @@ pub(crate) fn run(options: &Run) -> Result<ExitCode> {
         });
     }
     Ok(code)
+}
+
+/// Run the tasks and display them, until Mise ends.
+fn follow(
+    invocations: &[Invocation],
+    options: &mise::Options,
+    observed: &[(&str, bool)],
+) -> Result<ExitCode> {
+    let display_error = |reason| Error::Display { reason };
+
+    // The terminal also interrupts Mise, which stops the tasks and reports them.
+    // A handler rather than ignoring the signal, which the tasks would inherit.
+    // Without it `mh` only loses the results, so a failure is not an error.
+    let _ = ctrlc::set_handler(|| {});
+    let mut run = mise::start(invocations, options)?;
+    let mut display = Display::new(Mode::detect(options.live), observed.iter().copied());
+    let code = loop {
+        match run.next()? {
+            // The tasks go on when the output is closed, for example by `head`.
+            Step::Event(event) => drop(display.update(event, &run)),
+            Step::Idle => drop(display.tick()),
+            Step::Ended(code) => break code,
+        }
+    };
+
+    let failed = code != Some(0);
+    let report = run.report();
+    if report.is_none() && !failed {
+        return Err(Error::MiseReport);
+    }
+    display
+        .finish(&report.unwrap_or_default(), failed, &run)
+        .or_else(|reason| match reason.kind() {
+            // Nobody reads the results, and the exit code remains.
+            io::ErrorKind::BrokenPipe => Ok(()),
+            _ => Err(reason),
+        })
+        .map_err(display_error)?;
+
+    // No code means that a signal stopped Mise.
+    let code = code.and_then(|code| u8::try_from(code).ok());
+    Ok(code.map_or(ExitCode::FAILURE, ExitCode::from))
+}
+
+fn is_verbose() -> bool {
+    env::var_os(VERBOSE).is_some_and(|value| !value.is_empty() && value != "0")
+}
+
+/// The tasks that use the terminal, or that run such a task.
+fn names_of_direct_tasks(tasks: &[Task]) -> HashSet<String> {
+    let mut direct: HashSet<String> = HashSet::new();
+    loop {
+        let found: Vec<_> = tasks
+            .iter()
+            .filter(|task| !direct.contains(&task.name))
+            .filter(|task| task.direct || task.linked.iter().any(|name| direct.contains(name)))
+            .map(|task| task.name.clone())
+            .collect();
+        if found.is_empty() {
+            return direct;
+        }
+        direct.extend(found);
+    }
 }
 
 /// Succeed without a task, with a message when a user started the command.

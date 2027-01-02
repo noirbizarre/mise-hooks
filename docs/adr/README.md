@@ -42,3 +42,4 @@ by editing the old one. The history is the value.
 - [ADR-016](016-an-environment-variable-selects-the-events.md) — `MH_HOOKS` selects the events that run their tasks
 - [ADR-017](017-mise-hooks-is-only-distributed-for-mise.md) — mise-hooks is only distributed for Mise
 - [ADR-018](018-tasks-run-without-an-event.md) — Without an event, `mh` runs the tasks of all the events once
+- [ADR-019](019-mh-displays-one-result-per-task.md) — `mh` displays one result per task, from the data of Mise

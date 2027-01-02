@@ -14,6 +14,42 @@ Hooks for the whole repository:
 Git 2.54 or later is required, because it is the first version that runs hooks declared in its configuration.
 `mh install` stops with an error on an earlier version.
 
+## View the results
+
+While the tasks run, a terminal displays the state of each one. Dependencies also appear in the list, because a task can
+wait for them:
+
+```text
+✓ format  0.4 s
+⠹ lint    1.2 s
+· tests   waiting
+⠹ build   1.2 s
+```
+
+At the end, each task has one result. The whole output of a task that failed is under its name:
+
+```text
+✓ format  0.4 s
+✗ lint    1.8 s
+    $ ruff check src/greeting.py
+    F401 [*] `os` imported but unused
+- tests   up to date
+
+1 passed · 1 failed · 1 up to date
+```
+
+- **Output of the tasks that succeed:** it is hidden. To view the output of all the tasks while they run, use
+  `mh --verbose`, or set `MH_VERBOSE=1` for a hook: `MH_VERBOSE=1 git commit`.
+- **Dependencies:** they only have a result when they fail.
+- **CI, files and pipes:** there is no list. `mh` writes each result when the task ends.
+- **Tasks with `quiet = true` or `silent = true`:** Mise does not tell when they start or end, so their result appears
+  at the end. This is also the case of a task that has not ended yet on Windows.
+- **Tasks with `raw = true` or `interactive = true`:** they need the terminal, so `mh` displays the output of all the
+  tasks, as with `--verbose`.
+
+Mise keeps the last 4 MiB of the output of each task. To read it again, including for a task that succeeded, run
+`mise tasks log lint`.
+
 ## When a task fails
 
 All the tasks of the event run, even after one fails, so that one attempt shows every problem. Git then stops the commit
@@ -92,8 +128,8 @@ each time, [disable its hook](#update-or-remove-the-hooks) instead.
 
 ## Choose when the output has color
 
-By default, `mh`, Mise and the tools of your tasks each detect if the terminal displays color. Git starts the hooks without
-options, so set an environment variable to choose for a commit or a push:
+By default, the results and the output of your tasks have color on a terminal, and none in a file or a pipe. Git starts
+the hooks without options, so set an environment variable to choose for a commit or a push:
 
 ```bash
 # Keep the color in a file or a pipe
@@ -105,8 +141,9 @@ NO_COLOR=1 git commit
 
 When you run the tasks by hand, you can also use `--color` or `--no-color`, which win over the variables.
 
-`mh run` passes your choice to Mise and to the tasks with the variables `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE` and
-`MISE_COLOR`. A tool that does not read them needs its own option in the command of the task.
+`mh run` passes this choice to Mise and to the tasks with the variables `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE` and
+`MISE_COLOR`. The tasks do not write to the terminal themselves, so a tool that does not read these variables has no
+color. It needs its own option in the command of the task, for example `git diff --color=always`.
 
 ## When a task modifies a staged file
 
