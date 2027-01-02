@@ -30,14 +30,6 @@
 cargo install --locked mise-hooks
 ```
 
-```bash
-brew install noirbizarre/homebrew-tap/mise-hooks
-```
-
-```bash
-paru -S mise-hooks-bin  # or your AUR helper of choice
-```
-
 Or download a binary for your platform from the
 [latest release](https://github.com/noirbizarre/mise-hooks/releases/latest).
 
