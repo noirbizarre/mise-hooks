@@ -22,11 +22,11 @@ A version of mise-hooks later than 0.1.0 is required. Run `mh check --help` to v
   [syntax of `.gitignore`](https://git-scm.com/docs/gitignore#_pattern_format). Repeat the option for several patterns. It
   applies on a commit and in CI, whereas `sources` only selects the files on a commit:
 
-  ```toml
-  [tasks."check:end-of-file"]
-  run = "mh check end-of-file --exclude /CHANGELOG.md --exclude vendor/"
-  tags = ["hook:pre-commit"]
-  ```
+    ```toml
+    [tasks."check:end-of-file"]
+    run = "mh check end-of-file --exclude /CHANGELOG.md --exclude vendor/"
+    tags = ["hook:pre-commit"]
+    ```
 
 The checks read the files on disk, like any other task. They skip binary files and symbolic links. A path that Git does
 not track is an error, so that a spelling mistake does not look like a success.

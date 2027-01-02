@@ -83,8 +83,10 @@ src/
 └── error.rs    the binary's error type
 ```
 
-`examples/python` is documentation that CI runs: `tests/example.rs` checks it with its real
-tools through `mise run example`, which `mise run test` leaves out because it downloads them.
+`docs` is the source of the documentation site. `zensical.toml` declares its navigation, and `mise run docs:build` fails
+on a broken link. The recipes include the files of `examples`, so change the commands there.
+`examples` and `docs/recipes/tools.md` are documentation that CI runs: `tests/example.rs` and `tests/docs.rs` check them
+with their real tools through `mise run example`, which `mise run test` leaves out because it downloads them.
 Run `mise run demo` to record `docs/images/demo.gif` again when the output of `mh` changes.
 
 The tags in `mise.toml` select the checks of this repository, which runs mise-hooks beside prek. A check changed in

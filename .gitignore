@@ -42,4 +42,5 @@ mise.local.toml
 # --- project-specific ---------------------------------------------------
 # Left by a local run of `examples/python`.
 __pycache__/
+.pytest_cache/
 .ruff_cache/

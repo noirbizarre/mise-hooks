@@ -1,7 +1,7 @@
-name: 📚 Example
+name: 📚 Examples
 
-# Not part of `ci.yaml`, which the template owns. This checks that the project
-# in `examples/python` works as documented, with the tools it declares.
+# Not part of `ci.yaml`, which the template owns. This checks that the projects
+# in `examples` and the tasks of the documentation work with their real tools.
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   example:
-    name: 🐍 Python example
+    name: 🧪 Examples and recipes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,7 +29,7 @@ jobs:
         with:
           cache-generation: example-v1
 
-      - name: Install the hooks, commit, push and remove the hooks
+      - name: Run the examples and the documented tasks
         run: mise run example
         env:
           # Mise downloads the tools of the example from GitHub.

@@ -57,7 +57,8 @@ tags = ["hook:pre-commit", "hook:files:all"]
 ## Type tags
 
 `sources` often includes files that a task depends on but does not check, such as `pyproject.toml`. Add
-`hook:types:<type>` to run the task only for the types of files that it checks:
+`hook:types:<type>` to run the task only for the types of files that it checks. It requires a version of mise-hooks later
+than 0.1.0:
 
 ```toml
 [tasks.lint]

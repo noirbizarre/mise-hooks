@@ -154,7 +154,9 @@ profile/target options.
 | `mise lint:md` | Check all project Markdown except the generated root CHANGELOG.md |
 | `mise spell` | typos |
 | `mise check` | Everything that does not modify the working tree |
-| `mise ci` | `check` |
+| `mise ci` | `check` plus the documentation build |
+| `mise docs` | Serve the documentation locally |
+| `mise docs:build` | Build the documentation |
 | `mise changelog` | Preview the changelog for unreleased commits |
 | `mise release` | Show the version the next release would take |
 | `mise ship:validate` | Check the release setup with the `gh ship` extension |
@@ -184,7 +186,8 @@ individually rather than launching every check in parallel by default.
   ```
 
 - **Documentation, workflows or tooling:** run the relevant checks, such as
-  `mise lint:md`, `mise spell` or `mise lint:actions`.
+  `mise lint:md`, `mise spell` or `mise lint:actions`, and
+  `mise docs:build` when documentation changes warrant a build.
   Documentation-only changes do not require Rust lint or tests.
 
 Broaden validation when the change warrants it. `mise ci` is available as
@@ -240,6 +243,18 @@ mh install       # install the Git hooks
 Run `mise run setup` again after a change to `mh`, because the hooks use the installed version. Run `mh uninstall` to
 remove the hooks.
 
+### Documentation site
+
+`docs` contains the pages of <https://noirbizarre.github.io/mise-hooks/>, and `zensical.toml` declares its navigation. Run
+`mise docs` to view the site while you write. CI publishes it after each merge to `main`.
+
+- `mise docs:build` fails on a broken link or anchor between pages.
+- `mise test` checks that each documented task runs on a hook, and that each page is in the navigation.
+- `mise run example` runs the projects in `examples` and the tasks of `docs/recipes/tools.md` with their real tools. Run
+  it after a change to one of them. It downloads the tools, so `mise test` leaves it out.
+
+The Python and Rust recipes include the files of `examples`. Change a command there, not in the page.
+
 ## Releases
 
 Releases are run by [gh-ship](https://github.com/noirbizarre/gh-ship).
@@ -288,6 +303,9 @@ Also configure:
   account that owns the `mise-hooks-bin` package.
 
 ### Documentation and coverage services
+
+In GitHub Settings → Pages, set Source to **GitHub Actions** before the first
+documentation deployment. The workflow uses the `github-pages` environment.
 
 Onboard `noirbizarre/mise-hooks` to Codecov for coverage and test results.
 

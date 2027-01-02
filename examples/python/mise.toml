@@ -3,7 +3,9 @@
 
 [tools]
 python = "3.14"
+uv = "latest"
 ruff = "latest"
+ty = "latest"
 
 [tasks.format]
 run = "ruff format"
@@ -17,7 +19,15 @@ wait_for = "format"
 sources = ["src/**/*.py", "tests/**/*.py"]
 tags = ["hook:pre-commit"]
 
+[tasks.types]
+# uv installs the dependencies of the project, which ty reads.
+run = "uv run --locked ty check"
+wait_for = "format"
+sources = ["src/**/*.py", "tests/**/*.py", "pyproject.toml", "uv.lock"]
+# A change in one file can cause a type error in another one.
+tags = ["hook:pre-commit", "hook:files:none"]
+
 [tasks.tests]
-run = "python -m unittest"
-sources = ["src/**/*.py", "tests/**/*.py"]
+run = "uv run --locked pytest"
+sources = ["src/**/*.py", "tests/**/*.py", "pyproject.toml", "uv.lock"]
 tags = ["hook:pre-push"]
