@@ -19,10 +19,41 @@ Git 2.54 or later is required, because it is the first version that runs hooks d
 All the tasks of the event run, even after one fails, so that one attempt shows every problem. Git then stops the commit
 or the push. Mise decides the order of the tasks, runs their dependencies and runs independent tasks in parallel.
 
-Run `mh run pre-commit` to run the same tasks on the staged files without a commit.
+To run the same tasks without a commit, [run them by hand](#run-the-tasks-by-hand).
 
 To commit or push without any hook, use the `--no-verify` option of Git. To only skip the tasks of mise-hooks, or the tasks
 of some events, [set `MH_HOOKS`](#skip-hooks-for-one-command).
+
+## Run the tasks by hand
+
+Run `mh` to check your staged files before you commit, or all the files of the project, for example after you add a task:
+
+| Command | Tasks | Files |
+|---|---|---|
+| `mh` | All the events | Staged files |
+| `mh --all` or `mh -a` | All the events | All the files that Git tracks |
+| `mh pre-commit` | `pre-commit` only | Staged files |
+| `mh --all pre-commit` | `pre-commit` only | All the files that Git tracks |
+
+`mh run` accepts the same arguments: `mh run pre-commit` is the same as `mh pre-commit`. Only `mh run` with an event works
+in mise-hooks 0.1.0.
+
+Without an event:
+
+- **Each task runs once**, even when it has several event tags. A task that has `hook:pre-commit` uses the files of this
+  event.
+- **A task runs when a file matches its `sources` and its [type tags](hook-tags.md#type-tags)**, including the tasks of
+  `pre-push`. A task without files, `sources` or type tags always runs.
+- **Tasks that only have `hook:commit-msg` do not run**, because there is no commit message to read. `mh` writes their
+  names.
+- **`MH_EVENT` is not set.** [`mh check branch`](checks.md#branch) therefore finds nothing.
+
+With `--all`, a task with `hook:files:staged` receives all its matching files, and a task with `hook:files:none` still
+receives none. The command fails when a task modifies a file, and lists the modified files. Mise still skips a task that
+is up to date for the same files.
+
+The operating system limits the length of a command, so `mh --all` can fail with `Argument list too long` in a project with
+thousands of files. Use `hook:files:none` for a task that selects its files itself.
 
 ## Skip hooks for one command
 
@@ -52,7 +83,7 @@ The events are `pre-commit`, `commit-msg` and `pre-push`, separated by commas an
 
 - **Skipped event:** Git continues, and `mh` writes a message such as `mise-hooks: pre-push skipped by MH_HOOKS=off`.
 - **Invalid value:** the commit or the push stops with an error, so that a spelling mistake does not skip a check.
-- **Other commands:** `mh run` also uses the variable when you start it by hand. `mh list` ignores it.
+- **Other commands:** `mh` also uses the variable when you [run the tasks by hand](#run-the-tasks-by-hand). `mh list` ignores it.
 - **Other hooks:** the variable only concerns the tasks of mise-hooks. Your [existing hooks](#existing-hooks) keep running,
   unlike with `--no-verify`.
 
@@ -72,7 +103,7 @@ FORCE_COLOR=1 git push 2>&1 | less -R
 NO_COLOR=1 git commit
 ```
 
-When you start `mh run` by hand, you can also use `--color` or `--no-color`, which win over the variables.
+When you run the tasks by hand, you can also use `--color` or `--no-color`, which win over the variables.
 
 `mh run` passes your choice to Mise and to the tasks with the variables `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE` and
 `MISE_COLOR`. A tool that does not read them needs its own option in the command of the task.

@@ -40,3 +40,4 @@ by editing the old one. The history is the value.
 - [ADR-014](014-checks-correct-files-only-with-fix.md) — Checks correct files only with `--fix`, and still fail
 - [ADR-015](015-type-tags-narrow-the-sources.md) — Type tags narrow the `sources`, with the types of prek
 - [ADR-016](016-an-environment-variable-selects-the-events.md) — `MH_HOOKS` selects the events that run their tasks
+- [ADR-017](017-tasks-run-without-an-event.md) — Without an event, `mh` runs the tasks of all the events once

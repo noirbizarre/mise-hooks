@@ -8,6 +8,16 @@ mise-hooks does not read `.pre-commit-config.yaml` or `prek.toml`, and cannot ru
 during the move, because [existing hooks keep running](../git-hooks.md#existing-hooks). Remove each hook from the old
 configuration when its task works, so that it does not run twice.
 
+## Commands
+
+| pre-commit | mise-hooks |
+|---|---|
+| `pre-commit run` | `mh` |
+| `pre-commit run --all-files` | `mh --all` |
+| `pre-commit run --hook-stage pre-push` | `mh pre-push` |
+
+[Run the tasks by hand](../git-hooks.md#run-the-tasks-by-hand) describes which tasks run.
+
 ## Checks included in `mh`
 
 `mh check` needs no other tool, and works in the same way on Linux, macOS and Windows. It requires a version of

@@ -23,6 +23,8 @@ mod sources;
 mod tags;
 mod types;
 
+use clap::CommandFactory;
+use clap::error::ErrorKind;
 use cli::{Cli, Command};
 
 fn main() -> ExitCode {
@@ -34,11 +36,19 @@ fn main() -> ExitCode {
     follow_colors();
     install_diagnostic_handler(verbose);
 
-    let result = match args.command {
+    // Ignoring them would run something else than what the user asked for.
+    if args.command.is_some() && args.run.is_used() {
+        console_colors::exit_with_clap_error(Cli::command().error(
+            ErrorKind::ArgumentConflict,
+            "an event or '--all' cannot be used before a subcommand",
+        ));
+    }
+
+    let result = match args.command.unwrap_or(Command::Run(args.run)) {
         Command::List { event } => list::run(event).map(|()| ExitCode::SUCCESS),
         Command::Install { repo } => install::install(repo).map(|()| ExitCode::SUCCESS),
         Command::Uninstall { repo } => install::uninstall(repo).map(|()| ExitCode::SUCCESS),
-        Command::Run { event, args } => dispatch::run(event, &args),
+        Command::Run(run) => dispatch::run(&run),
         Command::Check { check } => check::run(check).map(|()| ExitCode::SUCCESS),
     };
 

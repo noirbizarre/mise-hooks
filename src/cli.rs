@@ -43,9 +43,36 @@ pub struct Cli {
     #[command(flatten)]
     pub color: ColorArgs,
 
+    /// The options of `mh run`, which is the default subcommand.
+    #[command(flatten)]
+    pub run: Run,
+
     /// The subcommand to run.
+    // Not `args_conflicts_with_subcommands`: global options count as arguments
+    // for it, so `mh --verbose list` would look for an event named `list`.
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
+}
+
+/// What to run, and on which files.
+#[derive(Debug, Args)]
+pub struct Run {
+    /// The event to run the tasks of. By default, the tasks of all the events, once each.
+    pub event: Option<Event>,
+    /// Run the tasks on all the files that Git tracks, rather than on the staged files.
+    #[arg(short, long)]
+    pub all: bool,
+    /// What Git passes to the hook, such as the path of the commit message.
+    #[arg(last = true, requires = "event")]
+    pub args: Vec<OsString>,
+}
+
+impl Run {
+    /// Whether the command line has one of these arguments.
+    pub const fn is_used(&self) -> bool {
+        // `args` needs an event, so it is never alone.
+        self.event.is_some() || self.all
+    }
 }
 
 /// The subcommands.
@@ -75,16 +102,11 @@ pub enum Command {
         repo: bool,
     },
 
-    /// Run the tasks of an event, as its Git hook does.
+    /// Run the tasks of an event or of all of them. This is the default command.
     ///
-    /// Git hooks call this command. Use it to test your tasks on the files that are staged.
-    Run {
-        /// The event to run the tasks of.
-        event: Event,
-        /// What Git passes to the hook, such as the path of the commit message.
-        #[arg(last = true)]
-        args: Vec<OsString>,
-    },
+    /// Git hooks call this command. Use it to test your tasks on the files that are staged, or on all the
+    /// files with `--all`. `mh pre-commit` is the same as `mh run pre-commit`.
+    Run(Run),
 
     /// Run one of the usual checks of a repository.
     ///
@@ -195,11 +217,49 @@ pub struct Files {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+    use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     // Catches the derive mistakes that would otherwise only surface as a panic
     // the first time a user runs the binary.
     #[test]
     fn the_command_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[rstest]
+    #[case::nothing(&[], None, false, &[])]
+    #[case::event(&["pre-commit"], Some(Event::PreCommit), false, &[])]
+    #[case::short(&["-a"], None, true, &[])]
+    #[case::long(&["--all"], None, true, &[])]
+    #[case::all_then_event(&["-a", "pre-push"], Some(Event::PrePush), true, &[])]
+    #[case::event_then_all(&["pre-push", "-a"], Some(Event::PrePush), true, &[])]
+    #[case::hook_arguments(&["commit-msg", "--", "-a"], Some(Event::CommitMsg), false, &["-a"])]
+    fn the_run_subcommand_is_optional(
+        #[case] line: &[&str],
+        #[case] event: Option<Event>,
+        #[case] all: bool,
+        #[case] args: &[&str],
+    ) {
+        let parse = |prefix: &[&str]| Cli::try_parse_from([prefix, line].concat()).unwrap();
+
+        let short = parse(&["mh"]);
+        assert!(short.command.is_none());
+        let Some(Command::Run(long)) = parse(&["mh", "run"]).command else {
+            panic!("not the run subcommand");
+        };
+
+        for run in [short.run, long] {
+            assert_eq!((run.event, run.all), (event, all));
+            assert_eq!(run.args, args);
+        }
+    }
+
+    #[test]
+    fn a_global_option_does_not_hide_the_subcommand() {
+        let cli = Cli::try_parse_from(["mh", "--verbose", "list"]).unwrap();
+
+        assert!(matches!(cli.command, Some(Command::List { event: None })));
+        assert!(!cli.run.is_used());
     }
 }

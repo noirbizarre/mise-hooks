@@ -54,6 +54,8 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit", "hook:files:all"]
 ```
 
+[`mh --all`](git-hooks.md#run-the-tasks-by-hand) replaces the staged files with all the files that Git tracks.
+
 ## Type tags
 
 `sources` often includes files that a task depends on but does not check, such as `pyproject.toml`. Add
@@ -166,7 +168,8 @@ Tags are case-sensitive, and tags that do not start with `hook:` are ignored.
 
 ## Information about the event
 
-Tasks read information about the event in environment variables:
+Tasks read information about the event in environment variables. They are not set when a developer runs `mh` without an
+event:
 
 | Variable | Event | Value |
 |---|---|---|

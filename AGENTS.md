@@ -38,7 +38,9 @@ checks is a comment, and it will be violated.
    `paths_are_matched_as_mise_does` in `src/sources.rs` and
    `a_file_changed_again_is_checked_again` in `tests/run.rs`. A file that a task modified
    is checked again without Mise's cache. Enforced by
-   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs`.
+   `a_version_that_the_linter_did_not_read_is_checked_on_the_next_commit` in `tests/run.rs` and
+   `a_push_task_that_read_an_old_version_is_run_again_after_the_commit` in `tests/run_all.rs`
+   ([ADR-017](docs/adr/017-tasks-run-without-an-event.md)).
    An event skipped by `MH_HOOKS` writes a message, and an invalid value is an error. Enforced by
    `the_environment_selects_the_events_of_a_commit` and
    `an_invalid_selection_of_events_stops_the_commit` in `tests/install.rs`
@@ -69,7 +71,7 @@ src/
 ├── cli.rs      argument types only
 ├── install.rs  `mh install` and `mh uninstall`
 ├── list.rs     `mh list`
-├── dispatch.rs `mh run`: from an event to the tasks Mise runs
+├── dispatch.rs `mh run`, also the default: from an event or a user to the tasks Mise runs
 ├── filter.rs   `MH_HOOKS`: the events that run their tasks
 ├── discovery.rs the tasks that opt into hooks
 ├── check.rs    `mh check`: the usual checks, as commands for tasks

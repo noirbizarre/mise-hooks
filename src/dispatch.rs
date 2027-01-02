@@ -1,4 +1,4 @@
-//! `mh run`: from a Git event to the tasks that Mise runs.
+//! `mh run`: from a Git event, or a user, to the tasks that Mise runs.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use tempfile::NamedTempFile;
 
+use crate::cli::Run;
 use crate::discovery::{self, HookTask};
 use crate::error::{Error, Result};
 use crate::filter;
@@ -31,16 +32,18 @@ pub(crate) fn in_a_hook() -> bool {
     env::var_os(EVENT).is_some()
 }
 
-/// Run the tasks of `event`, and return the exit code of Mise.
-pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
+/// Run the tasks of an event, or of all of them, and return the exit code of Mise.
+pub(crate) fn run(options: &Run) -> Result<ExitCode> {
+    let event = options.event;
     // First, so that a user can still commit when Mise or its configuration is
     // what does not work.
-    if !filter::allows(event)? {
+    let events = filter::allowed(&event.map_or_else(|| Event::ALL.to_vec(), |event| vec![event]))?;
+    if events.is_empty() {
         return Ok(ExitCode::SUCCESS);
     }
 
     let root = git::worktree()?;
-    let context = Context::new(event, args, &root)?;
+    let context = Context::new(event, &options.args, &root)?;
     // Everything below is relative to the worktree. Git already starts hooks
     // there, but a user can run this command from any directory.
     env::set_current_dir(&root).map_err(|reason| Error::Directory {
@@ -49,13 +52,25 @@ pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
     })?;
 
     let tasks = discovery::hook_tasks(mise::tasks()?)?;
-    let tasks = discovery::for_event(&tasks, event);
+    let tasks = match event {
+        Some(event) => discovery::for_event(&tasks, event),
+        None => {
+            let selection = discovery::for_events(&tasks, &events);
+            for task in selection.without_message {
+                eprintln!(
+                    "mise-hooks: {} skipped, because there is no commit message to check",
+                    task.name
+                );
+            }
+            selection.tasks
+        }
+    };
     // The usual case for most events: do not ask Git for anything.
     if tasks.is_empty() {
-        return Ok(ExitCode::SUCCESS);
+        return Ok(nothing_to_run(options));
     }
 
-    let files = Files::read(event, &tasks)?;
+    let files = Files::read(options, &tasks)?;
     let mut invocations = Vec::new();
     for (task, policy) in tasks {
         if let Some(args) = arguments(event, task, policy, &files, &root)? {
@@ -66,30 +81,58 @@ pub(crate) fn run(event: Event, args: &[OsString]) -> Result<ExitCode> {
         }
     }
     if invocations.is_empty() {
-        return Ok(ExitCode::SUCCESS);
+        return Ok(nothing_to_run(options));
     }
 
-    let before = Snapshot::take(&files.staged);
-    let staged: Vec<_> = files.staged.iter().map(|file| file.path.clone()).collect();
-    let recheck = Recheck::start(&staged)?;
+    let before = Snapshot::take(&files.candidates);
+    let candidates: Vec<_> = files
+        .candidates
+        .iter()
+        .map(|file| file.path.clone())
+        .collect();
+    // A push has no list of files: its tasks run for the whole project.
+    let checked = (options.all || has_filters(event)).then_some(candidates.as_slice());
+    let recheck = Recheck::start(&events, checked)?;
     // The message is not among the sources, so Mise would consider a task up to
     // date when only the message changed.
-    let force = event == Event::CommitMsg || recheck.needed;
+    let force = event == Some(Event::CommitMsg) || recheck.needed;
     let code = mise::run(&invocations, force, &context.variables)?;
 
     // Reported even when a task failed: a formatter often does both.
-    let modified = before.modified(&files.staged)?;
+    let modified = before.modified(&files.candidates)?;
     recheck.finish(&modified)?;
     if !modified.is_empty() {
-        return Err(Error::StagedFilesModified {
-            files: modified
-                .iter()
-                .map(|path| format!("  {}", path.display()))
-                .collect::<Vec<_>>()
-                .join("\n"),
+        let files = modified
+            .iter()
+            .map(|path| format!("  {}", path.display()))
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(if options.all {
+            Error::FilesModified { files }
+        } else {
+            Error::StagedFilesModified { files }
         });
     }
     Ok(code)
+}
+
+/// Succeed without a task, with a message when a user started the command.
+fn nothing_to_run(options: &Run) -> ExitCode {
+    // Git hooks always name their event, and most commits concern few tasks.
+    if options.all {
+        eprintln!("No task to run on the files of the repository.");
+    } else if options.event.is_none() {
+        eprintln!("No task to run on the staged files.");
+    }
+    ExitCode::SUCCESS
+}
+
+/// Whether the files decide which tasks run.
+///
+/// `commit-msg` and `pre-push` have no list of changes to compare with the
+/// filters. Without an event, the user asks about files.
+fn has_filters(event: Option<Event>) -> bool {
+    matches!(event, None | Some(Event::PreCommit))
 }
 
 /// What Git says about the event, as environment variables.
@@ -103,10 +146,10 @@ struct Context {
 }
 
 impl Context {
-    fn new(event: Event, args: &[OsString], root: &Path) -> Result<Self> {
+    fn new(event: Option<Event>, args: &[OsString], root: &Path) -> Result<Self> {
         let mut variables = vec![
-            (EVENT, Some(OsString::from(event.name()))),
             // `None` removes the variable: a hook can start another one.
+            (EVENT, event.map(|event| OsString::from(event.name()))),
             (COMMIT_MSG_FILE, None),
             (PUSH_REMOTE, None),
             (PUSH_URL, None),
@@ -130,9 +173,9 @@ impl Context {
         };
         let mut refs = None;
         match event {
-            Event::PreCommit => {}
-            Event::CommitMsg => set(COMMIT_MSG_FILE, args.first().map(|path| absolute(path))),
-            Event::PrePush => {
+            None | Some(Event::PreCommit) => {}
+            Some(Event::CommitMsg) => set(COMMIT_MSG_FILE, args.first().map(|path| absolute(path))),
+            Some(Event::PrePush) => {
                 set(PUSH_REMOTE, args.first().cloned());
                 set(PUSH_URL, args.get(1).cloned());
                 // Without arguments a user started this, not Git: there may be
@@ -165,33 +208,45 @@ fn save_refs() -> io::Result<NamedTempFile> {
     Ok(file)
 }
 
-/// The files of the event, relative to the worktree.
+/// The files of the run, relative to the worktree.
 struct Files {
-    staged: Vec<StagedFile>,
+    /// The files that start the tasks: the staged ones, or all with `--all`.
+    candidates: Vec<StagedFile>,
     /// Only read when a task asks for them.
     tracked: Vec<PathBuf>,
 }
 
 impl Files {
-    fn read(event: Event, tasks: &[(&HookTask, FilePolicy)]) -> Result<Self> {
+    fn read(options: &Run, tasks: &[(&HookTask, FilePolicy)]) -> Result<Self> {
         let needs_all = tasks.iter().any(|(_, policy)| *policy == FilePolicy::All);
+        let tracked = if options.all || needs_all {
+            git::tracked_files()?
+        } else {
+            Vec::new()
+        };
+        let candidates = if options.all {
+            tracked
+                .iter()
+                .map(|path| StagedFile {
+                    path: path.clone(),
+                    deleted: false,
+                })
+                .collect()
+        } else if has_filters(options.event) {
+            git::staged_files()?
+        } else {
+            Vec::new()
+        };
         Ok(Self {
-            staged: match event {
-                Event::PreCommit => git::staged_files()?,
-                Event::CommitMsg | Event::PrePush => Vec::new(),
-            },
-            tracked: if needs_all {
-                git::tracked_files()?
-            } else {
-                Vec::new()
-            },
+            candidates,
+            tracked,
         })
     }
 }
 
 /// The arguments of `task`, or `None` to skip it.
 fn arguments(
-    event: Event,
+    event: Option<Event>,
     task: &HookTask,
     policy: FilePolicy,
     files: &Files,
@@ -204,13 +259,12 @@ fn arguments(
     // start the task on behalf of a file that is not a source.
     let concerns = |path: &Path| sources.contains(path) && types.contains(path);
 
-    // Only `pre-commit` has a list of changes to compare with the filters.
     // A task with neither files nor filters has nothing to be compared with.
     let unconditional = policy == FilePolicy::None && !sources.is_declared() && types.is_empty();
-    if event == Event::PreCommit
+    if has_filters(event)
         && !unconditional
         // Deletions count: a remaining file may depend on the deleted one.
-        && !files.staged.iter().any(|file| concerns(&file.path))
+        && !files.candidates.iter().any(|file| concerns(&file.path))
     {
         return Ok(None);
     }
@@ -218,7 +272,7 @@ fn arguments(
     let selected: Vec<&Path> = match policy {
         FilePolicy::None => return Ok(Some(Vec::new())),
         FilePolicy::Staged => files
-            .staged
+            .candidates
             .iter()
             .filter(|file| !file.deleted)
             .map(|file| file.path.as_path())
@@ -273,7 +327,7 @@ fn protect(path: &str) -> String {
     }
 }
 
-/// The content of the staged files on disk, to find the ones tasks modify.
+/// The content of the candidates on disk, to find the ones tasks modify.
 struct Snapshot(Vec<Option<u64>>);
 
 impl Snapshot {
