@@ -27,7 +27,8 @@ of some events, [set `MH_HOOKS`](#skip-hooks-for-one-command).
 ## Skip hooks for one command
 
 Some checks cannot succeed during a rebase, a version change or a commit of generated files. Set the `MH_HOOKS`
-environment variable to choose the events that run their tasks, without a change to the installed hooks:
+environment variable to choose the events that run their tasks, without a change to the installed hooks. It requires a
+version of mise-hooks later than 0.1.0:
 
 ```bash
 # Do not run any task
@@ -123,11 +124,15 @@ A project can install the hooks with its tools, on each `mise install`. This als
 installs the tools in each of them:
 
 ```toml
+[tools]
+"github:noirbizarre/mise-hooks" = "latest"
+
 [hooks]
 postinstall = ["mh install"]
 ```
 
-`mh` must be available when Mise runs this command.
+[Get started](getting-started.md) describes this setup, and how a developer
+[opts out of it](getting-started.md#do-not-install-the-hooks-automatically).
 
 ## Update or remove the hooks
 

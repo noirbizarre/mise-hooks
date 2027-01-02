@@ -243,6 +243,18 @@ mh install       # install the Git hooks
 Run `mise run setup` again after a change to `mh`, because the hooks use the installed version. Run `mh uninstall` to
 remove the hooks.
 
+### Documentation site
+
+`docs` contains the pages of <https://noirbizarre.github.io/mise-hooks/>, and `zensical.toml` declares its navigation. Run
+`mise docs` to view the site while you write. CI publishes it after each merge to `main`.
+
+- `mise docs:build` fails on a broken link or anchor between pages.
+- `mise test` checks that each documented task runs on a hook, and that each page is in the navigation.
+- `mise run example` runs the projects in `examples` and the tasks of `docs/recipes/tools.md` with their real tools. Run
+  it after a change to one of them. It downloads the tools, so `mise test` leaves it out.
+
+The Python and Rust recipes include the files of `examples`. Change a command there, not in the page.
+
 ## Releases
 
 Releases are run by [gh-ship](https://github.com/noirbizarre/gh-ship).

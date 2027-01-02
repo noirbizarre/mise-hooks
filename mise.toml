@@ -219,8 +219,8 @@ run = [
 # Git's 3-way merge preserves project additions across template merges.
 
 [tasks.example]
-description = "Check examples/python with its real tools (downloads them)"
-run = "cargo nextest run --locked --test example --run-ignored all"
+description = "Check the examples and the documented tasks with their real tools (downloads them)"
+run = "cargo nextest run --locked --test example --test docs --run-ignored all"
 
 [tasks.demo]
 description = "Record the demo of the README (needs ffmpeg and gifsicle)"

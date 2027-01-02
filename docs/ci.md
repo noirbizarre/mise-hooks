@@ -25,6 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
+        env:
+          # Nobody commits in this job, so it does not need the Git hooks.
+          MISE_NO_HOOKS: "1"
       - run: mise run --continue-on-error --tag hook:pre-commit
       - run: git diff --exit-code
         if: ${{ !cancelled() }}
@@ -91,12 +94,12 @@ the tasks that `mise run --tag` selects.
   argument. `ruff check` does. For a command that requires files, list them in the task and add `hook:files:none`, so that
   the hook and CI run the same command:
 
-  ```toml
-  [tasks.shellcheck]
-  run = "shellcheck $(git ls-files '*.sh')"
-  sources = ["**/*.sh"]
-  tags = ["hook:pre-commit", "hook:files:none"]
-  ```
+    ```toml
+    [tasks.shellcheck]
+    run = "shellcheck $(git ls-files '*.sh')"
+    sources = ["**/*.sh"]
+    tags = ["hook:pre-commit", "hook:files:none"]
+    ```
 
 - **`MH_EVENT` and the other [variables of the event](hook-tags.md#information-about-the-event) are not set.** Do not run
   `hook:commit-msg` tasks this way, because there is no commit message to read.

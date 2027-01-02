@@ -12,6 +12,9 @@ repo_url = "https://github.com/noirbizarre/mise-hooks"
 repo_name = "noirbizarre/mise-hooks"
 edit_uri = "edit/main/docs/"
 
+# A broken link or anchor is otherwise only a warning, which CI ignores.
+strict = true
+
 copyright = """
 Copyright &copy; 2026 Axel H. — MIT licensed
 """
@@ -21,7 +24,24 @@ Copyright &copy; 2026 Axel H. — MIT licensed
 # meaningfully conflict with additions here.
 nav = [
   { "Home" = "index.md" },
+  { "Get started" = "getting-started.md" },
+  { "Recipes" = [
+    { "Python" = "recipes/python.md" },
+    { "Rust" = "recipes/rust.md" },
+    { "Linters and formatters" = "recipes/tools.md" },
+    { "Move from pre-commit or prek" = "recipes/pre-commit.md" },
+  ] },
+  { "Guides" = [
+    { "How it works" = "how-it-works.md" },
+    { "Git hooks" = "git-hooks.md" },
+    { "CI" = "ci.md" },
+  ] },
+  { "Reference" = [
+    { "Hook tags" = "hook-tags.md" },
+    { "Checks" = "checks.md" },
+  ] },
   { "About" = [
+    { "FAQ" = "faq.md" },
     { "Architecture Decisions" = "adr/README.md" },
   ] },
 ]
@@ -91,3 +111,8 @@ pygments_lang_class = true
 alternate_style = true
 [project.markdown_extensions.pymdownx.tasklist]
 custom_checkbox = true
+# Includes the files of `examples`, which CI runs, in the recipes.
+[project.markdown_extensions.pymdownx.snippets]
+base_path = ["."]
+# A missing file is otherwise an empty code block.
+check_paths = true

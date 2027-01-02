@@ -65,10 +65,11 @@ Mise installs these tools the first time a hook needs them. To install them in a
 Commit `mise.hooks.toml`, so that everyone has the same hooks. Some global gitignore files exclude `mise.*.toml`: if
 `git status` does not list the file, add `!mise.hooks.toml` to the `.gitignore` of the project.
 
-## A complete example
+## Complete examples
 
-[examples/python](../examples/python) is a small project that formats and checks its code on each commit, and runs its
-tests on each push. CI installs its hooks, commits, pushes and removes the hooks, so the example stays correct.
+The [Python](recipes/python.md) and [Rust](recipes/rust.md) recipes describe small projects that format and check their code
+on each commit, and run their tests on each push. CI installs their hooks, commits, pushes and removes the hooks, so the
+examples stay correct.
 
 ## Tasks run in the current working tree
 
