@@ -48,7 +48,11 @@ fn main() -> ExitCode {
 
     let result = match args.command.unwrap_or(Command::Run(args.run)) {
         Command::List { event } => list::run(event).map(|()| ExitCode::SUCCESS),
-        Command::Install { repo } => install::install(repo).map(|()| ExitCode::SUCCESS),
+        Command::Install {
+            events,
+            exclude,
+            repo,
+        } => install::install(repo, &events, &exclude).map(|()| ExitCode::SUCCESS),
         Command::Uninstall { repo } => install::uninstall(repo).map(|()| ExitCode::SUCCESS),
         Command::Run(run) => dispatch::run(&run, args.verbose > 0),
         Command::Check { check } => check::run(check).map(|()| ExitCode::SUCCESS),

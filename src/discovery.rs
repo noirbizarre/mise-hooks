@@ -57,8 +57,10 @@ pub(crate) fn for_event(tasks: &[HookTask], event: Event) -> Vec<(&HookTask, Fil
 pub(crate) struct Selection<'a> {
     /// Each task once, with the files of its first event.
     pub(crate) tasks: Vec<(&'a HookTask, FilePolicy)>,
-    /// The tasks that only run on `commit-msg`.
+    /// The tasks that need a commit message.
     pub(crate) without_message: Vec<&'a HookTask>,
+    /// The tasks that react to an operation of Git.
+    pub(crate) without_operation: Vec<&'a HookTask>,
 }
 
 /// The tasks that run on at least one of `events`.
@@ -66,21 +68,32 @@ pub(crate) fn for_events<'a>(tasks: &'a [HookTask], events: &[Event]) -> Selecti
     let mut selection = Selection {
         tasks: Vec::new(),
         without_message: Vec::new(),
+        without_operation: Vec::new(),
     };
     for task in tasks {
-        // `pre-commit` comes first in the events, so a task that also runs on
-        // another one still receives the staged files.
+        // The events with staged files come first, so a task that also runs on
+        // another one still receives them.
         let policy = events
             .iter()
-            .filter(|event| **event != Event::CommitMsg)
+            .filter(|event| event.runs_by_hand())
             .find_map(|event| task.tags.policy_for(*event));
         if let Some(policy) = policy {
             selection.tasks.push((task, policy));
-        } else if events.contains(&Event::CommitMsg)
-            && task.tags.policy_for(Event::CommitMsg).is_some()
-        {
-            // There is no message to read, so the task could only fail.
+            continue;
+        }
+        let mut subscribed = events
+            .iter()
+            .filter(|event| task.tags.policy_for(**event).is_some())
+            .peekable();
+        if subscribed.peek().is_none() {
+            continue;
+        }
+        // Without its message or its operation, the task could fail, or
+        // install dependencies when the user asked for checks.
+        if subscribed.any(|event| event.has_message()) {
             selection.without_message.push(task);
+        } else {
+            selection.without_operation.push(task);
         }
     }
     selection
@@ -173,10 +186,31 @@ mod tests {
     }
 
     #[test]
+    fn a_task_that_reacts_to_an_operation_does_not_run_without_it() {
+        let tasks = hook_tasks(vec![
+            task("install", &["hook:post-merge", "hook:post-checkout"]),
+            task("guard", &["hook:pre-rebase"]),
+            task("every", &["hook:always"]),
+        ])
+        .unwrap();
+
+        let selection = for_events(&tasks, &Event::ALL);
+
+        let names: Vec<_> = selection.tasks.iter().map(|(task, _)| &task.name).collect();
+        assert_eq!(names, ["every"]);
+        let names: Vec<_> = selection
+            .without_operation
+            .iter()
+            .map(|task| &task.name)
+            .collect();
+        assert_eq!(names, ["install", "guard"]);
+    }
+
+    #[test]
     fn an_invalid_tag_on_any_task_fails_the_discovery() {
         let error = hook_tasks(vec![
             task("lint", &["hook:pre-commit"]),
-            task("test", &["hook:post-merge"]),
+            task("test", &["hook:post-commit"]),
         ])
         .unwrap_err();
 

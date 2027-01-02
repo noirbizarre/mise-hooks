@@ -4,6 +4,7 @@ use console::style;
 
 use crate::discovery::{self, HookTask};
 use crate::error::Result;
+use crate::install;
 use crate::mise;
 use crate::tags::{Event, FilePolicy};
 
@@ -31,17 +32,26 @@ pub(crate) fn run(event: Option<Event>) -> Result<()> {
         return Ok(());
     }
 
+    // Before the first installation, every event would be marked for nothing.
+    let has_hooks = install::has_hooks()?;
     for (index, (event, tasks)) in sections.iter().enumerate() {
         if index > 0 {
             println!();
         }
-        print_section(*event, tasks);
+        // A new tag has no effect until the next installation.
+        let missing = has_hooks && !install::has_hook(*event)?;
+        print_section(*event, tasks, missing);
     }
     Ok(())
 }
 
-fn print_section(event: Event, tasks: &[(&HookTask, FilePolicy)]) {
-    println!("{}", style(event).bold());
+fn print_section(event: Event, tasks: &[(&HookTask, FilePolicy)], missing: bool) {
+    if missing {
+        let note = style("(no hook installed, run mh install)").yellow();
+        println!("{}  {note}", style(event).bold());
+    } else {
+        println!("{}", style(event).bold());
+    }
 
     let width = tasks
         .iter()

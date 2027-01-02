@@ -22,9 +22,27 @@ use crate::tags::Event;
 const fn name(event: Event) -> Option<&'static str> {
     match event {
         Event::PreCommit => Some("mise-hooks-recheck"),
+        Event::PreMergeCommit => Some("mise-hooks-recheck-pre-merge-commit"),
+        Event::PreApplypatch => Some("mise-hooks-recheck-pre-applypatch"),
         Event::PrePush => Some("mise-hooks-recheck-pre-push"),
-        // Its tasks never rely on the cache.
-        Event::CommitMsg => None,
+        // The tasks of a message never rely on the cache, and the other events
+        // have no files that a task has to check before Git records them.
+        Event::PrepareCommitMsg
+        | Event::CommitMsg
+        | Event::ApplypatchMsg
+        | Event::PreRebase
+        | Event::PostCheckout
+        | Event::PostMerge
+        | Event::PostRewrite => None,
+    }
+}
+
+/// The event whose tasks also check the files, when `event` leaves Git to stop:
+/// the user then finishes the merge or the patch with a commit.
+const fn next(event: Event) -> Option<Event> {
+    match event {
+        Event::PreMergeCommit | Event::PreApplypatch => Some(Event::PreCommit),
+        _ => None,
     }
 }
 
@@ -54,6 +72,19 @@ impl Recheck {
             lists: Vec::new(),
             needed: false,
         };
+        // Their files are kept: the tasks of these events did not run.
+        let later = events
+            .iter()
+            .filter_map(|event| next(*event))
+            .filter(|event| !events.contains(event))
+            .filter_map(name);
+        for name in later {
+            let list = List::read(name)?;
+            if let Some(files) = files {
+                list.save(files)?;
+            }
+            recheck.lists.push(list);
+        }
         for name in events.iter().filter_map(|event| name(*event)) {
             let mut list = List::read(name)?;
             let Some(files) = files else {

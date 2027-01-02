@@ -123,3 +123,6 @@ replace them, with a name or a pattern. In a pattern, `*` does not include `/`, 
 
 It only checks during a Git hook. In CI, the same task succeeds with a message, because CI also runs on the protected
 branch after a merge. It also succeeds when no branch is checked out, for example during a rebase.
+
+The check does nothing on `pre-rebase`, `post-checkout`, `post-merge` and `post-rewrite`, because no commit follows these
+events. A task tagged `hook:always` therefore does not fail when you check out a protected branch.

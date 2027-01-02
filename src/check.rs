@@ -14,6 +14,7 @@ use crate::content::{self, Checked};
 use crate::dispatch;
 use crate::error::{Error, Result};
 use crate::git::{self, IndexedFile};
+use crate::tags::Event;
 
 /// Run one check, which fails when it finds a problem.
 pub(crate) fn run(check: Check) -> Result<()> {
@@ -202,9 +203,15 @@ fn branch(protected: &[String]) -> Result<()> {
         })
         .collect::<Result<Vec<_>>>()?;
 
-    if !dispatch::in_a_hook() {
+    let Some(event) = dispatch::current_event() else {
         // Said aloud, because a success would look like an accepted branch.
         eprintln!("The branch is not checked, because no Git hook is running.");
+        return Ok(());
+    };
+    // No commit follows these events, and a task of `hook:always` would fail on
+    // every checkout of a protected branch.
+    if event == Event::PreRebase || event.is_after_the_operation() {
+        eprintln!("The branch is not checked on {event}, which creates no commit.");
         return Ok(());
     }
     match git::branch()? {

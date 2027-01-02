@@ -53,12 +53,18 @@ fn parse_version(version: &str) -> Option<(u32, u32)> {
     Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
 }
 
+/// Whether the current directory is in a worktree. Fails outside of a
+/// repository.
+pub(crate) fn in_worktree() -> Result<bool> {
+    Ok(succeed(&["rev-parse", "--is-inside-work-tree"])?.trim() == "true")
+}
+
 /// The narrowest scope available here.
 pub(crate) fn default_scope() -> Result<Scope> {
     // Also what fails outside of a repository. From the root of a bare
     // repository there is no worktree to target: its own `config.worktree`
     // does not apply to the linked ones.
-    let in_worktree = succeed(&["rev-parse", "--is-inside-work-tree"])?.trim() == "true";
+    let in_worktree = in_worktree()?;
     // Without the extension, Git has a single file for all the worktrees.
     let separate = config(&[
         "--type=bool",
@@ -97,6 +103,18 @@ pub(crate) fn hook_entries(scope: Scope, name: &str) -> Result<Vec<(String, Stri
 pub(crate) fn set_hook_entry(scope: Scope, name: &str, key: &str, value: &str) -> Result<()> {
     let key = format!("hook.{name}.{key}");
     succeed(&["config", scope.flag(), "--replace-all", &key, value]).map(drop)
+}
+
+/// Remove one entry of `[hook "<name>"]`, which has to exist.
+pub(crate) fn unset_hook_entry(scope: Scope, name: &str, key: &str) -> Result<()> {
+    let key = format!("hook.{name}.{key}");
+    succeed(&["config", scope.flag(), "--unset-all", &key]).map(drop)
+}
+
+/// Whether some configuration file gives `[hook "<name>"]` a command.
+pub(crate) fn has_hook_command(name: &str) -> Result<bool> {
+    let key = format!("hook.{name}.command");
+    Ok(!config(&["--get", &key])?.is_empty())
 }
 
 /// Remove `[hook "<name>"]`, which has to exist.

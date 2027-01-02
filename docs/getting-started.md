@@ -38,9 +38,7 @@ Each developer needs:
     ```console
     $ mise install
     Hooks for the whole repository:
-      pre-commit  installed
-      commit-msg  installed
-      pre-push    installed
+      pre-commit          installed
     ```
 
 4. Check which tasks run on each hook:
@@ -73,6 +71,10 @@ available. Mise does not need to be activated in the shell.
 
 Mise also runs `postinstall` when every tool is already installed. Nothing changes in this case: `mh install` can run any
 number of times, and reports that the hooks are `already installed`. After a change of version, it updates them.
+
+`mh install` only installs the hooks of the events that have tasks. When someone adds the first task of an event, such as
+the first `hook:pre-push`, each developer runs `mise install` or `mh install` again.
+[Choose the hooks to install](git-hooks.md#choose-the-hooks-to-install) explains how to leave some of them out.
 
 If `mh install` fails, for example because Git is too old, Mise displays a warning and keeps the tools. Commits then work
 without hooks.

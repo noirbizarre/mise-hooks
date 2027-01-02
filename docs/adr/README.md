@@ -43,3 +43,5 @@ by editing the old one. The history is the value.
 - [ADR-017](017-mise-hooks-is-only-distributed-for-mise.md) — mise-hooks is only distributed for Mise
 - [ADR-018](018-tasks-run-without-an-event.md) — Without an event, `mh` runs the tasks of all the events once
 - [ADR-019](019-mh-displays-one-result-per-task.md) — `mh` displays one result per task, from the data of Mise
+- [ADR-020](020-events-beyond-commit-and-push.md) — Eleven events, and `hook:always` for all of them
+- [ADR-021](021-only-the-events-with-tasks-are-installed.md) — `mh install` only installs the events that have tasks

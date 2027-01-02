@@ -178,17 +178,17 @@ fn an_unknown_event_names_the_supported_ones() {
     let dir = project(&[]);
 
     mh(dir.path())
-        .args(["list", "post-merge"])
+        .args(["list", "post-commit"])
         .assert()
         .failure()
-        .stderr(contains("pre-commit, commit-msg, pre-push"));
+        .stderr(contains("pre-commit, pre-merge-commit").and(contains("post-rewrite")));
 }
 
 #[test]
 fn an_invalid_tag_names_its_task() {
     let dir = project(&[(
         "mise.toml",
-        "[tasks.lint]\nrun = 'true'\ntags = 'hook:post-merge'\n",
+        "[tasks.lint]\nrun = 'true'\ntags = 'hook:post-commit'\n",
     )]);
 
     mh(dir.path())

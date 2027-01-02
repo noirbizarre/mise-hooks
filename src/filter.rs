@@ -89,17 +89,30 @@ mod tests {
     use super::*;
 
     #[rstest]
-    #[case::empty("", [true, true, true])]
-    #[case::off("off", [false, false, false])]
-    #[case::only_one("only:pre-commit", [true, false, false])]
-    #[case::only_several("only:pre-commit,commit-msg", [true, true, false])]
-    #[case::skip_one("skip:pre-push", [true, true, false])]
-    #[case::skip_several("skip:pre-push,pre-commit", [false, true, false])]
-    #[case::repeated("only:pre-push,pre-push", [false, false, true])]
-    fn a_value_selects_events(#[case] value: &str, #[case] expected: [bool; 3]) {
+    #[case::empty("", &Event::ALL)]
+    #[case::off("off", &[])]
+    #[case::only_one("only:pre-commit", &[Event::PreCommit])]
+    #[case::only_several("only:pre-commit,post-merge", &[Event::PreCommit, Event::PostMerge])]
+    #[case::repeated("only:pre-push,pre-push", &[Event::PrePush])]
+    fn a_value_selects_events(#[case] value: &str, #[case] expected: &[Event]) {
         let filter = Filter::parse(value).unwrap();
 
-        assert_eq!(Event::ALL.map(|event| filter.allows(event)), expected);
+        let allowed: Vec<_> = Event::ALL
+            .into_iter()
+            .filter(|event| filter.allows(*event))
+            .collect();
+        assert_eq!(allowed, expected);
+    }
+
+    #[rstest]
+    #[case::one("skip:pre-push", &[Event::PrePush])]
+    #[case::several("skip:pre-push,post-merge", &[Event::PrePush, Event::PostMerge])]
+    fn skip_allows_every_other_event(#[case] value: &str, #[case] skipped: &[Event]) {
+        let filter = Filter::parse(value).unwrap();
+
+        for event in Event::ALL {
+            assert_eq!(filter.allows(event), !skipped.contains(&event), "{event}");
+        }
     }
 
     #[rstest]
@@ -110,7 +123,8 @@ mod tests {
     #[case::no_list("only")]
     #[case::empty_only("only:")]
     #[case::empty_skip("skip:")]
-    #[case::unknown_event("skip:post-merge")]
+    #[case::unknown_event("skip:post-commit")]
+    #[case::always_is_not_an_event("skip:always")]
     #[case::one_unknown_event("only:pre-commit,lint")]
     #[case::trailing_comma("only:pre-commit,")]
     #[case::space("only:pre-commit, commit-msg")]
