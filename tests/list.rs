@@ -228,6 +228,11 @@ fn a_missing_mise_is_reported() {
     "echo \"error: unexpected argument '--no-global' found\" >&2; exit 2",
     "outdated"
 )]
+#[case::without_the_flag_in_color(
+    r#"[ -n "$NO_COLOR" ] && [ -z "$CLICOLOR_FORCE" ] || style=$(printf '\033[33m')
+echo "error: unexpected argument '$style--no-global' found" >&2; exit 2"#,
+    "outdated"
+)]
 #[case::without_tags(r#"echo '[{"name": "lint", "sources": []}]'"#, "outdated")]
 #[case::unreadable("echo oops", "output")]
 #[case::failing("echo 'something broke' >&2; exit 1", "failed")]
@@ -240,6 +245,7 @@ fn an_unusable_mise_is_reported(#[case] script: &str, #[case] code: &str) {
     mh(dir.path())
         .arg("list")
         .env("PATH", dir.path())
+        .env("CLICOLOR_FORCE", "1")
         .assert()
         .failure()
         .stderr(contains(format!("mise_hooks::mise::{code}")));

@@ -58,6 +58,24 @@ The events are `pre-commit`, `commit-msg` and `pre-push`, separated by commas an
 The processes that a command starts receive the variable too, including the Git commands of a script. To skip an event
 each time, [disable its hook](#update-or-remove-the-hooks) instead.
 
+## Choose when the output has color
+
+By default, `mh`, Mise and the tools of your tasks each detect if the terminal displays color. Git starts the hooks without
+options, so set an environment variable to choose for a commit or a push:
+
+```bash
+# Keep the color in a file or a pipe
+FORCE_COLOR=1 git push 2>&1 | less -R
+
+# Never use color
+NO_COLOR=1 git commit
+```
+
+When you start `mh run` by hand, you can also use `--color` or `--no-color`, which win over the variables.
+
+`mh run` passes your choice to Mise and to the tasks with the variables `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE` and
+`MISE_COLOR`. A tool that does not read them needs its own option in the command of the task.
+
 ## When a task modifies a staged file
 
 A formatter changes the file on disk, but the commit contains the version that was staged. The commit therefore stops,

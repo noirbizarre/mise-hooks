@@ -4,7 +4,7 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use console_colors::{ColorLevel, Stream, detect_stream};
 use miette_console::ConsoleHandler;
 
 mod check;
@@ -26,9 +26,13 @@ mod types;
 use cli::{Cli, Command};
 
 fn main() -> ExitCode {
-    let args = Cli::parse();
+    // Rather than `Cli::parse()`: it also records `--color` or `--no-color`, so
+    // that help, argument errors and error reports all follow the same choice.
+    let args: Cli = console_colors::parse();
+
     let verbose = args.verbose > 0 || std::env::var_os("RUST_BACKTRACE").is_some();
-    install_report_handler(verbose);
+    follow_colors();
+    install_diagnostic_handler(verbose);
 
     let result = match args.command {
         Command::List { event } => list::run(event).map(|()| ExitCode::SUCCESS),
@@ -50,14 +54,29 @@ fn main() -> ExitCode {
     }
 }
 
-/// Install the handler that renders errors.
+/// Give `console` the colors that `console-colors` detected.
+///
+/// `console` ignores the options and reads fewer variables, so the output of
+/// commands would otherwise not have color when error reports do.
+fn follow_colors() {
+    let stdout = detect_stream(Stream::Stdout);
+    let stderr = detect_stream(Stream::Stderr);
+    console::set_colors_enabled(stdout.has_color());
+    console::set_colors_enabled_stderr(stderr.has_color());
+    console::set_true_colors_enabled(stdout.level() == ColorLevel::TrueColor);
+    console::set_true_colors_enabled_stderr(stderr.level() == ColorLevel::TrueColor);
+}
+
+/// Install the handler that renders miette's diagnostics.
 ///
 /// `--verbose` (or `RUST_BACKTRACE`, so a bug report already carries it)
 /// prints the full cause chain; otherwise only the primary diagnostic
 /// shows, since a source error the user did not ask for is noise more
-/// often than it is the answer. Colour is left to the handler's own
-/// auto-detection so `NO_COLOR` still produces plain output.
-fn install_report_handler(verbose: bool) {
-    // Only fails when a handler is already installed, which `main` rules out.
+/// often than it is the answer. The handler detects color with
+/// `console-colors`, so it follows `--color` and `--no-color`, then `NO_COLOR`,
+/// `FORCE_COLOR` and `TERM=dumb`, like `--help` does.
+fn install_diagnostic_handler(verbose: bool) {
+    // Installing only fails when a handler already exists, and `main` calls
+    // this once, before any report is created.
     let _ = ConsoleHandler::builder().causes(verbose).build().install();
 }
