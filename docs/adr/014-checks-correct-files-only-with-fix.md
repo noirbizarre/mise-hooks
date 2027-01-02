@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-022](022-a-tag-includes-the-changes-in-the-commit.md) supersedes the rule that `mh run` never changes the
+index.
 
 ## Context
 

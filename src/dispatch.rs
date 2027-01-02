@@ -8,6 +8,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tempfile::NamedTempFile;
 
@@ -21,6 +22,7 @@ use crate::recheck::Recheck;
 use crate::report::{Display, Mode};
 use crate::sources::{Location, Sources};
 use crate::tags::{Event, FilePolicy};
+use crate::types::FileTypes;
 
 /// What tasks read about the event. Not `MISE_`: Mise reads those as settings.
 const EVENT: &str = "MH_EVENT";
@@ -131,8 +133,15 @@ fn dispatch(options: &Run, verbose: bool) -> Result<(ExitCode, bool)> {
     let files = Files::read(options, &tasks)?;
     let mut invocations = Vec::new();
     let mut observed = Vec::new();
+    let mut includable = HashSet::new();
     for (task, policy) in tasks {
-        if let Some(args) = arguments(event, task, policy, &files, &root)? {
+        let filter = Filter::new(task, &root)?;
+        if let Some(args) = arguments(event, task, policy, &files, &filter, &root)? {
+            // `--all` is not about a commit, and neither is a run without an event.
+            if !options.all && event.is_some_and(|event| task.includes_changes(event)) {
+                let paths = files.candidates.iter().map(|file| file.path.as_path());
+                includable.extend(paths.filter(|path| filter.concerns(path)));
+            }
             invocations.push(Invocation {
                 task: &task.name,
                 args,
@@ -144,6 +153,8 @@ fn dispatch(options: &Run, verbose: bool) -> Result<(ExitCode, bool)> {
         return Ok((nothing_to_run(options), false));
     }
     mise::require_progress()?;
+    // Before the tasks, which also make files differ from the index.
+    keep_fully_staged(&mut includable)?;
 
     let before = Snapshot::take(&files.candidates);
     let candidates: Vec<_> = files
@@ -160,43 +171,104 @@ fn dispatch(options: &Run, verbose: bool) -> Result<(ExitCode, bool)> {
     // A question that a task asks must stay visible, so the display leaves the
     // terminal to the tasks.
     let direct = observed.iter().any(|(name, _)| direct.contains(*name));
-    let mise_options = mise::Options {
+    let mut mise_options = mise::Options {
         force,
         live: verbose || is_verbose() || direct,
         variables: &context.variables,
     };
-    let (code, failed) = follow(&invocations, &mise_options, &observed)?;
+    let mut outcome = follow(&invocations, &mise_options, &observed)?;
 
     // Reported even when a task failed: a formatter often does both.
-    let modified = before.modified(&files.candidates)?;
+    let mut modified = before.modified(&files.candidates)?;
+    let can_include = |path: &PathBuf| includable.contains(path.as_path()) && is_file(path);
+    if !modified.is_empty() && !outcome.interrupted && modified.iter().all(can_include) {
+        eprintln!(
+            "mise-hooks: tasks modified staged files, and run again to check the result:\n{}",
+            lines(&modified)
+        );
+        // A task may have read a file before another one changed it. Mise would
+        // consider it up to date, and the commit would contain an unchecked file.
+        mise_options.force = true;
+        let before = Snapshot::take(&files.candidates);
+        outcome = follow(&invocations, &mise_options, &observed)?;
+        let changed = before.changed(&files.candidates);
+        if outcome.failed || outcome.interrupted || !changed.is_empty() {
+            modified.extend(changed);
+            modified.sort();
+            modified.dedup();
+        } else {
+            // Only now, so that a commit that stops leaves the index as it was.
+            git::stage(&modified)?;
+            eprintln!(
+                "mise-hooks: changes included in the commit:\n{}",
+                lines(&modified)
+            );
+            modified.clear();
+        }
+    }
     recheck.finish(&modified)?;
     if !modified.is_empty() {
-        let files = modified
-            .iter()
-            .map(|path| format!("  {}", path.display()))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let files = lines(&modified);
         return Err(if options.all {
             Error::FilesModified { files }
         } else {
             Error::StagedFilesModified { files }
         });
     }
-    Ok((code, failed))
+    Ok((outcome.code, outcome.failed))
 }
+
+/// The paths, one per line.
+fn lines(paths: &[PathBuf]) -> String {
+    paths
+        .iter()
+        .map(|path| format!("  {}", path.display()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Remove the files whose changes cannot all go in the commit.
+fn keep_fully_staged(files: &mut HashSet<&Path>) -> Result<()> {
+    // The usual case: do not ask Git for anything.
+    if files.is_empty() {
+        return Ok(());
+    }
+    if git::commits_paths() {
+        files.clear();
+        return Ok(());
+    }
+    // The user left the other changes of these files out of the commit.
+    for path in git::unstaged_files()? {
+        files.remove(path.as_path());
+    }
+    Ok(())
+}
+
+/// How a run of Mise ended.
+struct Outcome {
+    code: ExitCode,
+    /// Whether a task failed.
+    failed: bool,
+    /// Whether the user or the system stopped it.
+    interrupted: bool,
+}
+
+/// Set when the user presses Ctrl+C.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 /// Run the tasks and display them, until Mise ends.
 fn follow(
     invocations: &[Invocation],
     options: &mise::Options,
     observed: &[(&str, bool)],
-) -> Result<(ExitCode, bool)> {
+) -> Result<Outcome> {
     let display_error = |reason| Error::Display { reason };
 
     // The terminal also interrupts Mise, which stops the tasks and reports them.
     // A handler rather than ignoring the signal, which the tasks would inherit.
     // Without it `mh` only loses the results, so a failure is not an error.
-    let _ = ctrlc::set_handler(|| {});
+    // It is also one on a second run, which keeps the first handler.
+    let _ = ctrlc::set_handler(|| INTERRUPTED.store(true, Ordering::Relaxed));
     let mut run = mise::start(invocations, options)?;
     let mut display = Display::new(Mode::detect(options.live), observed.iter().copied());
     let code = loop {
@@ -223,8 +295,13 @@ fn follow(
         .map_err(display_error)?;
 
     // No code means that a signal stopped Mise.
+    let interrupted = code.is_none() || INTERRUPTED.load(Ordering::Relaxed);
     let code = code.and_then(|code| u8::try_from(code).ok());
-    Ok((code.map_or(ExitCode::FAILURE, ExitCode::from), failed))
+    Ok(Outcome {
+        code: code.map_or(ExitCode::FAILURE, ExitCode::from),
+        failed,
+        interrupted,
+    })
 }
 
 fn is_verbose() -> bool {
@@ -403,27 +480,52 @@ impl Files {
     }
 }
 
+/// The files that a task is about.
+struct Filter<'a> {
+    location: Location,
+    sources: Sources,
+    types: &'a FileTypes,
+}
+
+impl<'a> Filter<'a> {
+    fn new(task: &'a HookTask, root: &Path) -> Result<Self> {
+        let location = Location::new(root, &task.dir);
+        Ok(Self {
+            sources: Sources::new(task, &location)?,
+            location,
+            types: task.types(),
+        })
+    }
+
+    /// The same file has to satisfy both: a source of another type must not
+    /// start the task on behalf of a file that is not a source.
+    fn concerns(&self, path: &Path) -> bool {
+        self.sources.contains(path) && self.types.contains(path)
+    }
+
+    fn is_empty(&self) -> bool {
+        !self.sources.is_declared() && self.types.is_empty()
+    }
+}
+
 /// The arguments of `task`, or `None` to skip it.
 fn arguments(
     event: Option<Event>,
     task: &HookTask,
     policy: FilePolicy,
     files: &Files,
+    filter: &Filter,
     root: &Path,
 ) -> Result<Option<Vec<String>>> {
-    let location = Location::new(root, &task.dir);
-    let sources = Sources::new(task, &location)?;
-    let types = task.types();
-    // The same file has to satisfy both: a source of another type must not
-    // start the task on behalf of a file that is not a source.
-    let concerns = |path: &Path| sources.contains(path) && types.contains(path);
-
     // A task with neither files nor filters has nothing to be compared with.
-    let unconditional = policy == FilePolicy::None && !sources.is_declared() && types.is_empty();
+    let unconditional = policy == FilePolicy::None && filter.is_empty();
     if has_filters(event)
         && !unconditional
         // Deletions count: a remaining file may depend on the deleted one.
-        && !files.candidates.iter().any(|file| concerns(&file.path))
+        && !files
+            .candidates
+            .iter()
+            .any(|file| filter.concerns(&file.path))
     {
         return Ok(None);
     }
@@ -435,13 +537,13 @@ fn arguments(
             .iter()
             .filter(|file| !file.deleted)
             .map(|file| file.path.as_path())
-            .filter(|path| concerns(path) && is_file(path))
+            .filter(|path| filter.concerns(path) && is_file(path))
             .collect(),
         FilePolicy::All => files
             .tracked
             .iter()
             .map(PathBuf::as_path)
-            .filter(|path| concerns(path) && is_file(path))
+            .filter(|path| filter.concerns(path) && is_file(path))
             .collect(),
     };
     // Many tools check the whole project when they receive no file.
@@ -452,7 +554,10 @@ fn arguments(
     selected
         .into_iter()
         .map(|path| {
-            let argument = location.relative(path).unwrap_or_else(|| root.join(path));
+            let argument = filter
+                .location
+                .relative(path)
+                .unwrap_or_else(|| root.join(path));
             argument
                 .to_str()
                 .map(protect)
@@ -494,15 +599,20 @@ impl Snapshot {
         Self(files.iter().map(|file| digest(&file.path)).collect())
     }
 
-    /// The files that changed since, and that Git would commit without the
-    /// change. A task can stage its own changes, which leaves none.
-    fn modified(&self, files: &[StagedFile]) -> Result<Vec<PathBuf>> {
-        let changed: Vec<_> = files
+    /// The files that changed since.
+    fn changed(&self, files: &[StagedFile]) -> Vec<PathBuf> {
+        files
             .iter()
             .zip(&self.0)
             .filter(|(file, before)| digest(&file.path) != **before)
             .map(|(file, _)| file.path.clone())
-            .collect();
+            .collect()
+    }
+
+    /// The files that changed since, and that Git would commit without the
+    /// change. A task can stage its own changes, which leaves none.
+    fn modified(&self, files: &[StagedFile]) -> Result<Vec<PathBuf>> {
+        let changed = self.changed(files);
         if changed.is_empty() {
             return Ok(changed);
         }

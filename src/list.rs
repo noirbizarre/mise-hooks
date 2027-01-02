@@ -65,19 +65,22 @@ fn print_section(event: Event, tasks: &[(&HookTask, FilePolicy)], missing: bool)
             FilePolicy::All => "all files",
             FilePolicy::None => "no files",
         };
-        let mut filters = task.sources.join(", ");
+        // Without sources, what follows takes their place in the column.
+        let mut details = Vec::new();
+        if !task.sources.is_empty() {
+            details.push(task.sources.join(", "));
+        }
         if !task.types().is_empty() {
-            // Without sources, the types take their place in the column.
-            if !filters.is_empty() {
-                filters.push_str("  ");
-            }
-            filters.push_str(&format!("types: {}", task.types()));
+            details.push(format!("types: {}", task.types()));
+        }
+        if task.includes_changes(event) {
+            details.push("includes changes".to_owned());
         }
         // Padded to the longest of the three, so that sources line up.
         let line = format!(
             "  {}  {files:<12}  {}",
             style(name).cyan(),
-            style(filters).dim()
+            style(details.join("  ")).dim()
         );
         println!("{}", line.trim_end());
     }

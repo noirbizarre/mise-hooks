@@ -45,3 +45,4 @@ by editing the old one. The history is the value.
 - [ADR-019](019-mh-displays-one-result-per-task.md) — `mh` displays one result per task, from the data of Mise
 - [ADR-020](020-events-beyond-commit-and-push.md) — Eleven events, and `hook:always` for all of them
 - [ADR-021](021-only-the-events-with-tasks-are-installed.md) — `mh install` only installs the events that have tasks
+- [ADR-022](022-a-tag-includes-the-changes-in-the-commit.md) — A tag includes the changes of the tasks in the commit

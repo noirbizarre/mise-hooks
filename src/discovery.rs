@@ -19,6 +19,11 @@ impl HookTask {
     pub(crate) const fn types(&self) -> &FileTypes {
         self.tags.types()
     }
+
+    /// Whether the commit of `event` includes the changes made to its files.
+    pub(crate) const fn includes_changes(&self, event: Event) -> bool {
+        self.tags.includes_changes(event)
+    }
 }
 
 impl Deref for HookTask {

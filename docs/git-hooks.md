@@ -182,7 +182,8 @@ color. It needs its own option in the command of the task, for example `git diff
 ## When a task modifies a staged file
 
 A formatter changes the file on disk, but the commit contains the version that was staged. The commit therefore stops,
-and `mh` lists the modified files. Review the changes, run `git add`, then commit again.
+and `mh` lists the modified files. Review the changes, run `git add`, then commit again. A team can also choose to
+[include the changes in the commit](#include-the-changes-in-the-commit).
 
 On the next commit, all the tasks concerned by these files run again, even those that Mise considers up to date.
 
@@ -201,6 +202,37 @@ tags = ["hook:pre-commit"]
 
 The commit does not stop when the task stages its own changes with `git add`. In that case, `wait_for` is necessary:
 without it, the commit can contain a version that the linter did not read.
+
+## Include the changes in the commit
+
+To commit the changes of a formatter without a second `git commit`, add the
+[`hook:include-changes`](hook-tags.md#include-the-changes-of-a-task) tag to its task. It requires a version of mise-hooks
+later than 0.1.0.
+
+When a task modifies the staged files of such a task:
+
+1. `mh` runs all the tasks of the commit again, without the cache of Mise, so that each one reads the modified files.
+2. If all the tasks succeed and modify nothing, `mh` stages the files, lists them, and the commit continues.
+3. Otherwise the commit stops, and nothing is staged.
+
+The commit also stops, with nothing staged, when:
+
+- **A modified file is partly staged.** The commit would include the changes that you left out.
+- **A modified file does not match a task that has the tag.**
+- **A task deletes a staged file.**
+- **You commit paths, with `git commit <path>`.** Git uses a temporary index in this case, and your index would keep the
+  version from before the changes. Run `git add`, then commit again.
+
+Other limits:
+
+- **Files that a task creates:** they are not included, and do not stop the commit.
+- **`pre-merge-commit` and `pre-applypatch`:** the merge or the patch still stops. Git writes the content of a merge commit
+  before it runs the hook, and a patch comes from someone else.
+- **Runs by hand:** `mh pre-commit` stages the changes, as the hook does. `mh` without an event and `mh --all` never stage
+  a file.
+- **Files that you save while the tasks run:** `mh` cannot tell your changes from those of a task, and can include them.
+- **Size of the files:** [`mh check large-files`](checks.md#large-files) reads the staged version, so it does not check the
+  size after the changes.
 
 ## Existing hooks
 

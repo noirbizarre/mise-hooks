@@ -49,10 +49,13 @@ versions of the tools are then declared twice, or the configuration file only co
 - **You want ready-made hooks.** With mise-hooks, you copy [a task](recipes/tools.md) and adapt it.
 - **The checks must only read the staged version of the files.** mise-hooks reads the files on disk. Read its
   [limitations](git-hooks.md#limitations).
-- **Corrections must be added to the commit automatically.** mise-hooks stops the commit so that you review them. prek,
-  hk and Lefthook can stage them.
 - **You need a Git hook that [has no event tag](hook-tags.md#event-tags)**, such as `post-commit` or a hook of a server.
 - **Some developers cannot use Git 2.54 or later.**
+
+## Can the commit include the corrections of a formatter?
+
+Yes, with the [`hook:include-changes`](git-hooks.md#include-the-changes-in-the-commit) tag. By default, the commit stops so
+that you review them.
 
 ## Can I use mise-hooks beside another hook tool?
 

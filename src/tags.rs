@@ -20,6 +20,9 @@ const PREFIX: &str = "hook:";
 /// Subscribes to every event.
 const ALWAYS: &str = "always";
 
+/// Adds to the commit the changes made to the files of the task.
+const INCLUDE_CHANGES: &str = "include-changes";
+
 /// A version-control event a task can subscribe to.
 ///
 /// The ones with staged files come first: without an event, a task receives the
@@ -100,6 +103,15 @@ impl Event {
         )
     }
 
+    /// Whether the changes of a task can be added to what Git records next.
+    ///
+    /// Not before a merge commit: Git has already written its content, and the
+    /// changes would stay in the index. Not for `git am`: the patch comes from
+    /// someone else, so the user has to review a change to it.
+    pub(crate) const fn can_include_changes(self) -> bool {
+        matches!(self, Self::PreCommit)
+    }
+
     /// Whether the event is about a commit message.
     pub(crate) const fn has_message(self) -> bool {
         matches!(
@@ -173,6 +185,7 @@ pub(crate) struct HookTags {
     events: BTreeSet<Event>,
     files: Option<FilePolicy>,
     types: FileTypes,
+    include_changes: bool,
 }
 
 impl HookTags {
@@ -184,6 +197,7 @@ impl HookTags {
         let mut events = BTreeSet::new();
         let mut files: Option<FilePolicy> = None;
         let mut types = FileTypes::default();
+        let mut include_changes = false;
 
         for tag in tags.iter().map(AsRef::as_ref) {
             let Some(name) = tag.strip_prefix(PREFIX) else {
@@ -224,6 +238,8 @@ impl HookTags {
                 });
             } else if name == ALWAYS {
                 events.extend(Event::ALL);
+            } else if name == INCLUDE_CHANGES {
+                include_changes = true;
             } else {
                 // Rejected rather than ignored: a misspelled event would
                 // otherwise be a check that silently never runs.
@@ -244,8 +260,18 @@ impl HookTags {
                     task: task.to_owned(),
                     types: types.to_string(),
                 }),
+                None if include_changes => Err(Error::IncludeChangesWithoutEffect {
+                    task: task.to_owned(),
+                }),
                 None => Ok(None),
             };
+        }
+
+        // The user would believe that the corrections are in the commit.
+        if include_changes && !events.iter().any(|event| event.can_include_changes()) {
+            return Err(Error::IncludeChangesWithoutEffect {
+                task: task.to_owned(),
+            });
         }
 
         if files == Some(FilePolicy::Staged)
@@ -273,12 +299,19 @@ impl HookTags {
             events,
             files,
             types,
+            include_changes,
         }))
     }
 
     /// The types of files the task is limited to.
     pub(crate) const fn types(&self) -> &FileTypes {
         &self.types
+    }
+
+    /// Whether the commit of `event` includes the changes made to the files of
+    /// the task.
+    pub(crate) const fn includes_changes(&self, event: Event) -> bool {
+        self.include_changes && event.can_include_changes()
     }
 
     /// The policy to apply when `event` fires, or `None` when the task does not
@@ -394,6 +427,23 @@ mod tests {
         assert_eq!(hook.types().to_string(), "python");
     }
 
+    #[test]
+    fn changes_are_only_included_on_request_and_before_a_commit() {
+        let included = |tags: &[&str]| -> Vec<Event> {
+            let hook = HookTags::parse("format", tags).unwrap().unwrap();
+            Event::ALL
+                .into_iter()
+                .filter(|event| hook.includes_changes(*event))
+                .collect()
+        };
+
+        assert_eq!(included(&["hook:always"]), []);
+        assert_eq!(
+            included(&["hook:always", "hook:include-changes"]),
+            [Event::PreCommit]
+        );
+    }
+
     #[rstest]
     #[case::no_tags(&[])]
     #[case::project_tags(&["lint", "hooks:pre-commit", "pre-commit", "hook"])]
@@ -434,6 +484,22 @@ mod tests {
     #[case::type_on_commit_msg(
         &["hook:commit-msg", "hook:files:none", "hook:types:python"],
         "file_type_without_effect"
+    )]
+    #[case::include_changes_alone(
+        &["hook:include-changes"],
+        "include_changes_without_effect"
+    )]
+    #[case::include_changes_on_pre_push(
+        &["hook:pre-push", "hook:include-changes"],
+        "include_changes_without_effect"
+    )]
+    #[case::include_changes_on_pre_merge_commit(
+        &["hook:pre-merge-commit", "hook:include-changes"],
+        "include_changes_without_effect"
+    )]
+    #[case::include_changes_on_pre_applypatch(
+        &["hook:pre-applypatch", "hook:include-changes"],
+        "include_changes_without_effect"
     )]
     #[case::source_filter(&["hook:pre-commit", "hook:source:*.rs"], "source_tag")]
     #[case::staged_on_commit_msg(

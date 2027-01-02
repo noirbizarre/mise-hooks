@@ -251,6 +251,17 @@ pub(crate) enum Error {
         files: String,
     },
 
+    /// A task asks to include its changes, but never runs on `pre-commit`.
+    #[error("task {} has the tag {}, but does not run on {}", identifier(.task), code("hook:include-changes"), code("pre-commit"))]
+    #[diagnostic(
+        code(mise_hooks::tags::include_changes_without_effect),
+        help("add {}, or remove the tag", code("hook:pre-commit"))
+    )]
+    IncludeChangesWithoutEffect {
+        /// The task that carries the tag.
+        task: String,
+    },
+
     /// Tasks changed files during a run on all the files.
     #[error("tasks modified files:\n{files}")]
     #[diagnostic(

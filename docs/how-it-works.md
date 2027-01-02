@@ -12,7 +12,7 @@ A team declares each check once, as a [Mise task](https://mise.jdx.dev/tasks/). 
 | Orders the tasks, runs their dependencies and runs tasks in parallel | Selects the tasks concerned by the staged files |
 | Skips the tasks that are up to date | Passes the files to the tasks |
 | Keeps the output and the status of each task | Displays one result per task, with the output of the failures |
-| | Stops the commit when a task fails or modifies a staged file |
+| | Stops the commit when a task fails or modifies a staged file, or [includes the changes](git-hooks.md#include-the-changes-in-the-commit) |
 
 mise-hooks has no configuration file, no list of commands and no cache of its own for the tasks.
 

@@ -1,9 +1,10 @@
 //! The only place that talks to Git.
 
+use std::env;
 use std::ffi::OsStr;
-use std::io;
-use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 
 use crate::error::{Error, Result};
 use crate::tags::Event;
@@ -334,6 +335,54 @@ pub(crate) fn unstaged_files() -> Result<Vec<PathBuf>> {
     Ok(paths(&output).collect())
 }
 
+/// Whether Git commits the paths of its command line, as `git commit <path>`.
+///
+/// It then reads a temporary index, and has already prepared the one of the user
+/// for after the commit. A change to the first would be missing from the second,
+/// which would stage the version from before the change.
+pub(crate) fn commits_paths() -> bool {
+    env::var_os("GIT_INDEX_FILE").is_some_and(|index| is_temporary_index(Path::new(&index)))
+}
+
+/// Git has no other sign of it than the name, `next-index-<pid>.lock`.
+fn is_temporary_index(index: &Path) -> bool {
+    index
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("next-index-"))
+}
+
+/// Replace the version of `files` in the index with the one on disk.
+///
+/// `files` are relative to the worktree, which is the current directory.
+pub(crate) fn stage(files: &[PathBuf]) -> Result<()> {
+    // On the standard input, a name is never a pattern or an option, and the
+    // system does not limit the length of the list.
+    let args = ["update-index", "-z", "--stdin"];
+    let mut list = Vec::new();
+    for path in files {
+        list.extend_from_slice(path.as_os_str().as_encoded_bytes());
+        list.push(0);
+    }
+
+    let mut child = Command::new("git")
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(not_started)?;
+    // Taken, so that it is closed: Git waits for the end of the list.
+    let written = child
+        .stdin
+        .take()
+        .map_or(Ok(()), |mut input| input.write_all(&list));
+    let output = child.wait_with_output().map_err(not_started)?;
+    // First, because Git says why it stopped reading.
+    check(&args, &output)?;
+    written.map_err(not_started)
+}
+
 /// The path of a file of mise-hooks in the Git directory of this worktree.
 pub(crate) fn private_path(name: &str) -> Result<PathBuf> {
     let output = succeed(&["rev-parse", "--git-path", name])?;
@@ -429,6 +478,14 @@ mod tests {
         #[case] expected: Option<(u32, u32)>,
     ) {
         assert_eq!(parse_version(version), expected);
+    }
+
+    #[rstest]
+    #[case::commit(".git/index", false)]
+    #[case::commit_all("/repo/.git/index.lock", false)]
+    #[case::commit_path("/repo/.git/next-index-4242.lock", true)]
+    fn the_index_of_a_commit_of_paths_is_recognized(#[case] index: &str, #[case] expected: bool) {
+        assert_eq!(is_temporary_index(Path::new(index)), expected);
     }
 
     #[test]
