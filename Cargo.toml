@@ -18,6 +18,7 @@ license = "MIT"
 # on, the PKGBUILD's `# Maintainer:` line.
 description = "A lightweight version-control hooks adapter for Mise tasks"
 repository = "https://github.com/noirbizarre/mise-hooks"
+documentation = "https://noirbizarre.github.io/mise-hooks/"
 readme = "README.md"
 keywords = ["mise", "git", "hooks", "pre-commit", "cli"]
 categories = ["command-line-utilities", "development-tools"]

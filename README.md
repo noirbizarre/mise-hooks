@@ -13,6 +13,9 @@
     <img src="https://img.shields.io/crates/v/mise-hooks" alt="crates.io">
   </a>
   <img src="https://img.shields.io/github/v/release/noirbizarre/mise-hooks" alt="Release">
+  <a href="https://noirbizarre.github.io/mise-hooks/">
+    <img src="https://img.shields.io/badge/docs-noirbizarre.github.io-blue" alt="Documentation">
+  </a>
   <img src="https://img.shields.io/github/license/noirbizarre/mise-hooks" alt="License">
 </p>
 
@@ -43,6 +46,10 @@ Or download a binary for your platform from the
 ```bash
 mh --help
 ```
+
+## Documentation
+
+<https://noirbizarre.github.io/mise-hooks/>
 
 ## Contributing
 

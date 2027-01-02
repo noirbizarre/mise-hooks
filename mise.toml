@@ -27,6 +27,8 @@ cargo-binstall = "latest"
 "cargo:cargo-nextest" = "latest"
 "cargo:cargo-llvm-cov" = "latest"
 "cargo:git-tpl" = "latest"
+# Zensical runs through `uvx`, so uv is the only thing the docs build needs.
+uv = "latest"
 
 # --- begin project-specific tools ---
 # Add project-wide tools here; tools needed by only one task belong on that task.
@@ -126,7 +128,7 @@ depends = ["format:check", "lint", "lint:actions", "lint:md", "spell", "test"]
 
 [tasks.ci]
 description = "Run the comprehensive local checks (CI also covers other platforms and the release setup)"
-depends = ["check"]
+depends = ["check", "docs:build"]
 
 # --- mise-hooks itself ---------------------------------------------------
 
@@ -138,6 +140,16 @@ run = "cargo run --locked --bin mh --"
 [tasks.setup]
 description = "Install mh locally, into ~/.cargo/bin"
 run = "cargo install --locked --path . --force"
+
+# --- Documentation ----------------------------------------------------------
+
+[tasks.docs]
+description = "Serve the documentation locally"
+run = "uvx zensical serve"
+
+[tasks."docs:build"]
+description = "Build the documentation"
+run = "uvx zensical build"
 
 # --- Release ----------------------------------------------------------------
 
