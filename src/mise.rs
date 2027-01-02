@@ -90,8 +90,26 @@ impl RawTask {
         dependencies
             .chain(steps)
             .filter_map(Value::as_str)
-            .map(ToOwned::to_owned)
+            .map(|name| self.resolve(name))
             .collect()
+    }
+
+    /// The full name of a task that this one names.
+    ///
+    /// Mise lists `//api:lint` with its dependencies as they are written, such as
+    /// `prep` or `:prep` for `//api:prep`.
+    fn resolve(&self, name: &str) -> String {
+        let project = self
+            .name
+            .starts_with("//")
+            .then(|| self.name.split_once(':'))
+            .flatten();
+        match project {
+            Some((project, _)) if !name.starts_with("//") => {
+                format!("{project}:{}", name.trim_start_matches(':'))
+            }
+            _ => name.to_owned(),
+        }
     }
 }
 
@@ -106,6 +124,9 @@ pub(crate) fn tasks() -> Result<Vec<Task>> {
         .arg("--hidden")
         // Hooks depend on the project alone, so a team shares the same ones.
         .arg("--no-global")
+        // In a monorepo, Mise otherwise leaves out the projects below this one,
+        // and their checks would be skipped in silence. No effect elsewhere.
+        .arg("--all")
         // This output is read below, and styles would split the text to find.
         // Removed too, because Mise can give it priority over `NO_COLOR`.
         .env("NO_COLOR", "1")
@@ -505,6 +526,25 @@ mod tests {
         assert_eq!(task.linked, ["a", "b", "c", "d", "e", "f"]);
         assert!(task.direct);
         assert!(!task.unobserved);
+    }
+
+    #[test]
+    fn a_task_of_a_monorepo_knows_the_full_names_of_its_dependencies() {
+        let json = br#"[{
+            "name": "//services/api:test:unit", "tags": [],
+            "depends": ["prep", ":db:start", "//libs/shared:build"]
+        }]"#;
+
+        let task = parse(json).unwrap().remove(0);
+
+        assert_eq!(
+            task.linked,
+            [
+                "//services/api:prep",
+                "//services/api:db:start",
+                "//libs/shared:build"
+            ]
+        );
     }
 
     #[rstest]

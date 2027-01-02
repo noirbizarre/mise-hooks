@@ -20,6 +20,7 @@ Run `mh list` to view the tasks of each hook. mise-hooks requires Mise 2027.1.0 
 - **Hidden tasks are included.** Set `hide = true` to keep a hook task out of `mise tasks ls`.
 - **Global tasks are excluded.** Tasks from `~/.config/mise` do not run on hooks, so everyone who works on the project
   has the same hooks.
+- **The projects of a Mise monorepo are included.** [Monorepos](monorepos.md) describes how to declare them.
 
 ## Event tags
 

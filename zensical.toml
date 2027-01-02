@@ -28,6 +28,7 @@ nav = [
   { "Guides" = [
     { "How it works" = "how-it-works.md" },
     { "Git hooks" = "git-hooks.md" },
+    { "Monorepos" = "monorepos.md" },
     { "CI" = "ci.md" },
   ] },
   { "Recipes" = [

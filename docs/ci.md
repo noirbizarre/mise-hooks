@@ -55,6 +55,17 @@ git diff --exit-code
 
 Developers can also run the first command to check the whole project before a pull request.
 
+## Monorepos
+
+In a [monorepo](monorepos.md), the commands above only select the tasks of the root. Add a pattern that selects the tasks
+of every project:
+
+```bash
+mise run --continue-on-error --tag hook:pre-commit '//...:**'
+```
+
+Keep the quotes, so that the shell does not read the pattern.
+
 ## Install `mh` for `mh check`
 
 When a task runs one of the [checks of `mh`](checks.md), declare mise-hooks with the tools of the project. Mise then
