@@ -154,7 +154,12 @@ fn the_catalogue_works_with_the_real_tools() {
             ".github/workflows/ci.yaml",
             "---\nname: CI\n\"on\": push\njobs:\n  hello:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hello\n",
         ),
-        (".gitignore", ".venv/\n__pycache__/\n*_cache/\ntarget/\n"),
+        // `mise.toml` is generated below, so a formatter would correct it. Some
+        // developers already ignore it globally, which would hide the problem.
+        (
+            ".gitignore",
+            ".venv/\n__pycache__/\n*_cache/\ntarget/\nmise.toml\n",
+        ),
     ] {
         let path = repo.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
