@@ -12,48 +12,81 @@ use std::path::PathBuf;
 
 use crate::error::{Error, Result};
 use crate::git;
+use crate::tags::Event;
 
-/// In the Git directory of the worktree, where it is never committed.
-const FILE: &str = "mise-hooks-recheck";
+/// The list of `event`, in the Git directory of the worktree, where it is never
+/// committed.
+///
+/// One per event: a commit does not run the tasks of `pre-push`, so it must not
+/// remove the files that they still have to check.
+const fn name(event: Event) -> Option<&'static str> {
+    match event {
+        Event::PreCommit => Some("mise-hooks-recheck"),
+        Event::PrePush => Some("mise-hooks-recheck-pre-push"),
+        // Its tasks never rely on the cache.
+        Event::CommitMsg => None,
+    }
+}
 
-/// The list, which lives across runs of `mh`.
+/// The lists of the events of this run.
 pub(crate) struct Recheck {
-    file: PathBuf,
-    /// The files of earlier runs, without the ones checked by this run.
-    others: BTreeSet<PathBuf>,
-    /// Whether this run checks a file of the list.
+    lists: Vec<List>,
+    /// Whether this run checks a file of a list.
     pub(crate) needed: bool,
 }
 
+/// A list, which lives across runs of `mh`.
+struct List {
+    file: PathBuf,
+    /// The files of earlier runs, without the ones checked by this run.
+    others: BTreeSet<PathBuf>,
+}
+
 impl Recheck {
-    /// Start checking `files`.
+    /// Start checking `files` with the tasks of `events`.
     ///
-    /// They are on the list until [`Self::finish`], so that an interruption in
-    /// the middle of the tasks has the same effect as a modification.
-    pub(crate) fn start(files: &[PathBuf]) -> Result<Self> {
-        let file = git::private_path(FILE)?;
-        let mut others: BTreeSet<_> = match fs::read(&file) {
+    /// `None` is for a run that does not depend on files, which checks all the
+    /// ones of the lists. The files stay on the lists until [`Self::finish`], so
+    /// that an interruption in the middle of the tasks has the same effect as a
+    /// modification.
+    pub(crate) fn start(events: &[Event], files: Option<&[PathBuf]>) -> Result<Self> {
+        let mut recheck = Self {
+            lists: Vec::new(),
+            needed: false,
+        };
+        for name in events.iter().filter_map(|event| name(*event)) {
+            let mut list = List::read(name)?;
+            let Some(files) = files else {
+                // Already saved, and nothing to add.
+                recheck.needed |= !list.others.is_empty();
+                list.others.clear();
+                recheck.lists.push(list);
+                continue;
+            };
+            for path in files {
+                recheck.needed |= list.others.remove(path);
+            }
+            list.save(files)?;
+            recheck.lists.push(list);
+        }
+        Ok(recheck)
+    }
+
+    /// End the check. Only the `modified` files stay on the lists.
+    pub(crate) fn finish(self, modified: &[PathBuf]) -> Result<()> {
+        self.lists.iter().try_for_each(|list| list.save(modified))
+    }
+}
+
+impl List {
+    fn read(name: &str) -> Result<Self> {
+        let file = git::private_path(name)?;
+        let others = match fs::read(&file) {
             Ok(content) => git::paths(&content).collect(),
             Err(reason) if reason.kind() == io::ErrorKind::NotFound => BTreeSet::new(),
             Err(reason) => return Err(failed(&file, reason)),
         };
-        let mut needed = false;
-        for path in files {
-            needed |= others.remove(path);
-        }
-
-        let recheck = Self {
-            file,
-            others,
-            needed,
-        };
-        recheck.save(files)?;
-        Ok(recheck)
-    }
-
-    /// End the check. Only the `modified` files stay on the list.
-    pub(crate) fn finish(self, modified: &[PathBuf]) -> Result<()> {
-        self.save(modified)
+        Ok(Self { file, others })
     }
 
     fn save(&self, files: &[PathBuf]) -> Result<()> {

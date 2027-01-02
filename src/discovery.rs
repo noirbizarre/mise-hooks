@@ -52,6 +52,40 @@ pub(crate) fn for_event(tasks: &[HookTask], event: Event) -> Vec<(&HookTask, Fil
         .collect()
 }
 
+/// The tasks to run when no event is chosen.
+#[derive(Debug)]
+pub(crate) struct Selection<'a> {
+    /// Each task once, with the files of its first event.
+    pub(crate) tasks: Vec<(&'a HookTask, FilePolicy)>,
+    /// The tasks that only run on `commit-msg`.
+    pub(crate) without_message: Vec<&'a HookTask>,
+}
+
+/// The tasks that run on at least one of `events`.
+pub(crate) fn for_events<'a>(tasks: &'a [HookTask], events: &[Event]) -> Selection<'a> {
+    let mut selection = Selection {
+        tasks: Vec::new(),
+        without_message: Vec::new(),
+    };
+    for task in tasks {
+        // `pre-commit` comes first in the events, so a task that also runs on
+        // another one still receives the staged files.
+        let policy = events
+            .iter()
+            .filter(|event| **event != Event::CommitMsg)
+            .find_map(|event| task.tags.policy_for(*event));
+        if let Some(policy) = policy {
+            selection.tasks.push((task, policy));
+        } else if events.contains(&Event::CommitMsg)
+            && task.tags.policy_for(Event::CommitMsg).is_some()
+        {
+            // There is no message to read, so the task could only fail.
+            selection.without_message.push(task);
+        }
+    }
+    selection
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -90,6 +124,54 @@ mod tests {
         assert_eq!(
             selected(Event::PrePush),
             [("lint", FilePolicy::None), ("test", FilePolicy::All)]
+        );
+    }
+
+    #[test]
+    fn a_task_of_several_events_is_selected_once_with_the_files_of_the_first() {
+        let tasks = hook_tasks(vec![
+            task("lint", &["hook:pre-push", "hook:pre-commit"]),
+            task("message", &["hook:commit-msg"]),
+            task("both", &["hook:commit-msg", "hook:pre-push"]),
+        ])
+        .unwrap();
+
+        let selected = |events: &[Event]| {
+            let selection = for_events(&tasks, events);
+            let names = |task: &HookTask| task.name.clone();
+            (
+                selection
+                    .tasks
+                    .into_iter()
+                    .map(|(task, policy)| (names(task), policy))
+                    .collect::<Vec<_>>(),
+                selection
+                    .without_message
+                    .into_iter()
+                    .map(names)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let name = ToOwned::to_owned;
+        assert_eq!(
+            selected(&Event::ALL),
+            (
+                vec![
+                    (name("lint"), FilePolicy::Staged),
+                    (name("both"), FilePolicy::None)
+                ],
+                vec![name("message")]
+            )
+        );
+        assert_eq!(
+            selected(&[Event::PrePush]),
+            (
+                vec![
+                    (name("lint"), FilePolicy::None),
+                    (name("both"), FilePolicy::None)
+                ],
+                vec![]
+            )
         );
     }
 

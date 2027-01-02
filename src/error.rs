@@ -202,6 +202,20 @@ pub(crate) enum Error {
         files: String,
     },
 
+    /// Tasks changed files during a run on all the files.
+    #[error("tasks modified files:\n{files}")]
+    #[diagnostic(
+        code(mise_hooks::run::files_modified),
+        help(
+            "review these changes, then run {} to include them in a commit",
+            command("git add")
+        )
+    )]
+    FilesModified {
+        /// The paths, one per line.
+        files: String,
+    },
+
     /// The list of files to check again cannot be read or written.
     #[error("the list of files to check again, {}, is not accessible: {reason}", miette_console::path(.path))]
     #[diagnostic(

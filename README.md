@@ -83,8 +83,8 @@ The `mise-hooks` package installs the `mh` executable.
      tests  no files      src/**/*.py, tests/**/*.py
    ```
 
-From now on, a commit or a push stops when one of its tasks fails. Run `mh run pre-commit` to test the tasks on your
-staged files without a commit, and `mh uninstall` to remove the hooks.
+From now on, a commit or a push stops when one of its tasks fails. Run `mh` to test the tasks on your staged files
+without a commit, `mh --all` to test them on all the files, and `mh uninstall` to remove the hooks.
 
 ## Documentation
 

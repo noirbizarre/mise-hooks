@@ -1,7 +1,8 @@
 //! `MH_HOOKS`: which events run their tasks, for one command.
 //!
 //! Only events can be selected. The filter is applied to the event that Git
-//! triggers, before any tag is read, so no tag can escape it.
+//! triggers, or to all of them without one, before any tag is read, so no tag
+//! can escape it.
 
 use std::env;
 
@@ -60,17 +61,21 @@ impl Filter {
     }
 }
 
-/// Whether the environment lets `event` run its tasks. Says so when it does not.
-pub(crate) fn allows(event: Event) -> Result<bool> {
+/// The ones of `events` whose tasks the environment lets run. Names the others.
+pub(crate) fn allowed(events: &[Event]) -> Result<Vec<Event>> {
     let value = env::var_os(VARIABLE).unwrap_or_default();
     // A value that is not UTF-8 keeps a replacement character, which no valid
     // value has, so it is reported like any other mistake.
     let value = value.to_string_lossy();
-    let allowed = Filter::parse(&value)?.allows(event);
-    if !allowed {
+    let filter = Filter::parse(&value)?;
+    let (allowed, skipped): (Vec<_>, Vec<_>) =
+        events.iter().partition(|event| filter.allows(**event));
+    if !skipped.is_empty() {
         // The variable can be left in a shell by mistake: without a message,
         // the user would believe that the checks succeeded.
-        eprintln!("mise-hooks: {event} skipped by {VARIABLE}={value}");
+        let skipped: Vec<_> = skipped.into_iter().map(Event::name).collect();
+        let skipped = skipped.join(", ");
+        eprintln!("mise-hooks: {skipped} skipped by {VARIABLE}={value}");
     }
     Ok(allowed)
 }
