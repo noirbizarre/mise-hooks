@@ -9,8 +9,7 @@ source = "https://github.com/noirbizarre/rust.tpl"
 
 [answers]
 archive = true
-aur = true
-aur_package_name = "mise-hooks-bin"
+aur = false
 author = "Axel H. <noirbizarre@gmail.com>"
 bin_name = "mh"
 categories = [
@@ -24,8 +23,7 @@ description = "A lightweight version-control hooks adapter for Mise tasks"
 docs = true
 docs_accent = "indigo"
 gh_ship_token_mode = "app"
-homebrew = true
-homebrew_tap = "noirbizarre/homebrew-tap"
+homebrew = false
 insta = false
 keywords = "mise,git,hooks,pre-commit,cli"
 kind = "binary"
