@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-022](022-a-tag-includes-the-changes-in-the-commit.md) supersedes it for the tasks that have the
+`hook:include-changes` tag.
 
 ## Context
 

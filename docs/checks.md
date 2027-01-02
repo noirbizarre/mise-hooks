@@ -35,7 +35,9 @@ not track is an error, so that a spelling mistake does not look like a success.
 
 `end-of-file`, `trailing-whitespace`, `line-endings` and `byte-order-marker` report the problems, and also correct the
 files with `--fix`. The command still fails after a correction, because the commit would not contain it. Review the
-changes, run `git add`, then commit again. `mh check` never stages a file.
+changes, run `git add`, then commit again. `mh check` never stages a file. To include the corrections in the commit, add
+[`hook:include-changes`](hook-tags.md#include-the-changes-of-a-task) to the task: `mh` runs the check again, and it then
+succeeds.
 
 Mise runs tasks in parallel. When several tasks correct the same files, add `wait_for` so that they run one after the
 other. Otherwise, one task can overwrite the correction of another:

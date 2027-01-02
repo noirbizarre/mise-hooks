@@ -146,6 +146,23 @@ or extension to `identify`, so that the three tools stay consistent. mise-hooks 
 To add another name for an existing type, add it to `ALIASES` in
 [`src/types.rs`](https://github.com/noirbizarre/mise-hooks/blob/main/src/types.rs).
 
+## Include the changes of a task
+
+By default, the commit stops when a task modifies a staged file. Add `hook:include-changes` to a formatter to include its
+changes in the commit instead. It requires a version of mise-hooks later than 0.1.0:
+
+```toml
+[tasks.format]
+run = "ruff format"
+sources = ["src/**/*.py"]
+tags = ["hook:pre-commit", "hook:include-changes"]
+```
+
+The tag applies to the staged files that match the `sources` and the [type tags](#type-tags) of the task, even when
+another task modifies them. It only has an effect on `pre-commit`. [Git
+hooks](git-hooks.md#include-the-changes-in-the-commit) describes the second run of the tasks, and when the commit still
+stops.
+
 ## Paths and patterns
 
 Paths are relative to the directory in which the task runs (`dir`), which is the root of the project by default.
@@ -192,6 +209,7 @@ even when the task belongs to another hook:
 | An unknown type, such as `hook:types:python3` | Use an [available type](#available-types) |
 | `hook:types:*` without an event | Add `hook:pre-commit`, or remove the type tag |
 | `hook:types:*` with only events that have no staged files, without `hook:files:all` | Remove the type tag, or add `hook:files:all` |
+| `hook:include-changes` without `hook:pre-commit` or `hook:always` | Add `hook:pre-commit`, or remove the tag |
 | `hook:source:*` | Declare the patterns in `sources` |
 
 Repeating the same tag is allowed, because Mise adds the tags of a task template to those of the task that extends it.
