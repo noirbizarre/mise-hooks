@@ -28,23 +28,68 @@ const COMMIT_MSG_FILE: &str = "MH_COMMIT_MSG_FILE";
 const PUSH_REMOTE: &str = "MH_PUSH_REMOTE";
 const PUSH_URL: &str = "MH_PUSH_URL";
 const PUSH_REFS_FILE: &str = "MH_PUSH_REFS_FILE";
+const COMMIT_MSG_SOURCE: &str = "MH_COMMIT_MSG_SOURCE";
+const COMMIT_MSG_OBJECT: &str = "MH_COMMIT_MSG_OBJECT";
+const REBASE_UPSTREAM: &str = "MH_REBASE_UPSTREAM";
+const REBASE_BRANCH: &str = "MH_REBASE_BRANCH";
+const CHECKOUT_PREVIOUS_HEAD: &str = "MH_CHECKOUT_PREVIOUS_HEAD";
+const CHECKOUT_NEW_HEAD: &str = "MH_CHECKOUT_NEW_HEAD";
+const CHECKOUT_IS_BRANCH: &str = "MH_CHECKOUT_IS_BRANCH";
+const MERGE_IS_SQUASH: &str = "MH_MERGE_IS_SQUASH";
+const REWRITE_COMMAND: &str = "MH_REWRITE_COMMAND";
+const REWRITE_COMMITS_FILE: &str = "MH_REWRITE_COMMITS_FILE";
+
+/// All the variables about an event, so that none is left from another one.
+const VARIABLES: [&str; 14] = [
+    COMMIT_MSG_FILE,
+    COMMIT_MSG_SOURCE,
+    COMMIT_MSG_OBJECT,
+    PUSH_REMOTE,
+    PUSH_URL,
+    PUSH_REFS_FILE,
+    REBASE_UPSTREAM,
+    REBASE_BRANCH,
+    CHECKOUT_PREVIOUS_HEAD,
+    CHECKOUT_NEW_HEAD,
+    CHECKOUT_IS_BRANCH,
+    MERGE_IS_SQUASH,
+    REWRITE_COMMAND,
+    REWRITE_COMMITS_FILE,
+];
 
 /// The same as `--verbose`, for the hooks, which Git starts without options.
 const VERBOSE: &str = "MH_VERBOSE";
 
-/// Whether a hook started this process, through one of its tasks.
-pub(crate) fn in_a_hook() -> bool {
-    env::var_os(EVENT).is_some()
+/// The event of the hook that started this process, through one of its tasks.
+pub(crate) fn current_event() -> Option<Event> {
+    Event::parse(env::var_os(EVENT)?.to_str()?)
 }
 
 /// Run the tasks of an event, or of all of them, and return the exit code of Mise.
 pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
+    let result = dispatch(options, verbose);
+    let failed = !matches!(result, Ok((_, false)));
+    // Git reports the failure like any other, and the user could believe that
+    // the merge or the checkout did not happen.
+    if let Some(event) = options.event
+        && event.is_after_the_operation()
+        && failed
+    {
+        eprintln!(
+            "mise-hooks: {event} failed after Git completed the operation, which is not undone"
+        );
+    }
+    result.map(|(code, _)| code)
+}
+
+/// The exit code, and whether a task failed.
+fn dispatch(options: &Run, verbose: bool) -> Result<(ExitCode, bool)> {
     let event = options.event;
     // First, so that a user can still commit when Mise or its configuration is
     // what does not work.
     let events = filter::allowed(&event.map_or_else(|| Event::ALL.to_vec(), |event| vec![event]))?;
     if events.is_empty() {
-        return Ok(ExitCode::SUCCESS);
+        return Ok((ExitCode::SUCCESS, false));
     }
 
     let root = git::worktree()?;
@@ -69,12 +114,18 @@ pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
                     task.name
                 );
             }
+            for task in selection.without_operation {
+                eprintln!(
+                    "mise-hooks: {} skipped, because only a Git operation triggers it",
+                    task.name
+                );
+            }
             selection.tasks
         }
     };
     // The usual case for most events: do not ask Git for anything.
     if tasks.is_empty() {
-        return Ok(nothing_to_run(options));
+        return Ok((nothing_to_run(options), false));
     }
 
     let files = Files::read(options, &tasks)?;
@@ -90,7 +141,7 @@ pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
         }
     }
     if invocations.is_empty() {
-        return Ok(nothing_to_run(options));
+        return Ok((nothing_to_run(options), false));
     }
     mise::require_progress()?;
 
@@ -105,7 +156,7 @@ pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
     let recheck = Recheck::start(&events, checked)?;
     // The message is not among the sources, so Mise would consider a task up to
     // date when only the message changed.
-    let force = event == Some(Event::CommitMsg) || recheck.needed;
+    let force = event.is_some_and(Event::has_message) || recheck.needed;
     // A question that a task asks must stay visible, so the display leaves the
     // terminal to the tasks.
     let direct = observed.iter().any(|(name, _)| direct.contains(*name));
@@ -114,7 +165,7 @@ pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
         live: verbose || is_verbose() || direct,
         variables: &context.variables,
     };
-    let code = follow(&invocations, &mise_options, &observed)?;
+    let (code, failed) = follow(&invocations, &mise_options, &observed)?;
 
     // Reported even when a task failed: a formatter often does both.
     let modified = before.modified(&files.candidates)?;
@@ -131,7 +182,7 @@ pub(crate) fn run(options: &Run, verbose: bool) -> Result<ExitCode> {
             Error::StagedFilesModified { files }
         });
     }
-    Ok(code)
+    Ok((code, failed))
 }
 
 /// Run the tasks and display them, until Mise ends.
@@ -139,7 +190,7 @@ fn follow(
     invocations: &[Invocation],
     options: &mise::Options,
     observed: &[(&str, bool)],
-) -> Result<ExitCode> {
+) -> Result<(ExitCode, bool)> {
     let display_error = |reason| Error::Display { reason };
 
     // The terminal also interrupts Mise, which stops the tasks and reports them.
@@ -173,7 +224,7 @@ fn follow(
 
     // No code means that a signal stopped Mise.
     let code = code.and_then(|code| u8::try_from(code).ok());
-    Ok(code.map_or(ExitCode::FAILURE, ExitCode::from))
+    Ok((code.map_or(ExitCode::FAILURE, ExitCode::from), failed))
 }
 
 fn is_verbose() -> bool {
@@ -210,10 +261,10 @@ fn nothing_to_run(options: &Run) -> ExitCode {
 
 /// Whether the files decide which tasks run.
 ///
-/// `commit-msg` and `pre-push` have no list of changes to compare with the
+/// Only the events with staged files have a list of changes to compare with the
 /// filters. Without an event, the user asks about files.
 fn has_filters(event: Option<Event>) -> bool {
-    matches!(event, None | Some(Event::PreCommit))
+    event.is_none_or(Event::has_staged_files)
 }
 
 /// What Git says about the event, as environment variables.
@@ -223,19 +274,14 @@ fn has_filters(event: Option<Event>) -> bool {
 struct Context {
     variables: Vec<(&'static str, Option<OsString>)>,
     /// Deleted when dropped, so it has to outlive the tasks.
-    _refs: Option<NamedTempFile>,
+    _input: Option<NamedTempFile>,
 }
 
 impl Context {
     fn new(event: Option<Event>, args: &[OsString], root: &Path) -> Result<Self> {
-        let mut variables = vec![
-            // `None` removes the variable: a hook can start another one.
-            (EVENT, event.map(|event| OsString::from(event.name()))),
-            (COMMIT_MSG_FILE, None),
-            (PUSH_REMOTE, None),
-            (PUSH_URL, None),
-            (PUSH_REFS_FILE, None),
-        ];
+        // `None` removes the variable: a hook can start another one.
+        let mut variables = vec![(EVENT, event.map(|event| OsString::from(event.name())))];
+        variables.extend(VARIABLES.map(|name| (name, None)));
         // Git's paths are relative to the worktree, and tasks can run elsewhere.
         for name in ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"] {
             if let Some(path) = env::var_os(name) {
@@ -252,25 +298,59 @@ impl Context {
             variables.retain(|(other, _)| *other != name);
             variables.push((name, value));
         };
-        let mut refs = None;
+        let argument = |index: usize| args.get(index).cloned();
+        // Without arguments a user started this, not Git: there may be nothing
+        // on the standard input, and reading it would block.
+        let save = |prefix| -> Result<Option<NamedTempFile>> {
+            if args.is_empty() {
+                return Ok(None);
+            }
+            save_input(prefix)
+                .map(Some)
+                .map_err(|reason| Error::HookInput { reason })
+        };
+        let mut input = None;
         match event {
-            None | Some(Event::PreCommit) => {}
-            Some(Event::CommitMsg) => set(COMMIT_MSG_FILE, args.first().map(|path| absolute(path))),
+            None | Some(Event::PreCommit | Event::PreMergeCommit | Event::PreApplypatch) => {}
+            Some(Event::CommitMsg | Event::ApplypatchMsg) => {
+                set(COMMIT_MSG_FILE, args.first().map(|path| absolute(path)));
+            }
+            Some(Event::PrepareCommitMsg) => {
+                set(COMMIT_MSG_FILE, args.first().map(|path| absolute(path)));
+                set(COMMIT_MSG_SOURCE, argument(1));
+                set(COMMIT_MSG_OBJECT, argument(2));
+            }
             Some(Event::PrePush) => {
-                set(PUSH_REMOTE, args.first().cloned());
-                set(PUSH_URL, args.get(1).cloned());
-                // Without arguments a user started this, not Git: there may be
-                // nothing on the standard input, and reading it would block.
-                if !args.is_empty() {
-                    let file = save_refs().map_err(|reason| Error::PushRefs { reason })?;
-                    set(PUSH_REFS_FILE, Some(file.path().into()));
-                    refs = Some(file);
-                }
+                set(PUSH_REMOTE, argument(0));
+                set(PUSH_URL, argument(1));
+                input = save("mh-push-refs-")?;
+                set(
+                    PUSH_REFS_FILE,
+                    input.as_ref().map(|file| file.path().into()),
+                );
+            }
+            Some(Event::PreRebase) => {
+                set(REBASE_UPSTREAM, argument(0));
+                set(REBASE_BRANCH, argument(1));
+            }
+            Some(Event::PostCheckout) => {
+                set(CHECKOUT_PREVIOUS_HEAD, argument(0));
+                set(CHECKOUT_NEW_HEAD, argument(1));
+                set(CHECKOUT_IS_BRANCH, argument(2));
+            }
+            Some(Event::PostMerge) => set(MERGE_IS_SQUASH, argument(0)),
+            Some(Event::PostRewrite) => {
+                set(REWRITE_COMMAND, argument(0));
+                input = save("mh-rewrite-commits-")?;
+                set(
+                    REWRITE_COMMITS_FILE,
+                    input.as_ref().map(|file| file.path().into()),
+                );
             }
         }
         Ok(Self {
             variables,
-            _refs: refs,
+            _input: input,
         })
     }
 }
@@ -279,11 +359,9 @@ fn absolute(path: &OsStr) -> OsString {
     std::path::absolute(path).map_or_else(|_| path.to_owned(), PathBuf::into_os_string)
 }
 
-/// Copy the refs to push from the standard input to a file.
-fn save_refs() -> io::Result<NamedTempFile> {
-    let mut file = tempfile::Builder::new()
-        .prefix("mh-push-refs-")
-        .tempfile()?;
+/// Copy what Git writes on the standard input to a file.
+fn save_input(prefix: &str) -> io::Result<NamedTempFile> {
+    let mut file = tempfile::Builder::new().prefix(prefix).tempfile()?;
     io::copy(&mut io::stdin().lock(), &mut file)?;
     file.flush()?;
     Ok(file)

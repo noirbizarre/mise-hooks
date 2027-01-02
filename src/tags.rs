@@ -17,41 +17,110 @@ use crate::types::FileTypes;
 /// The namespace mise-hooks owns. Tags outside it belong to the project.
 const PREFIX: &str = "hook:";
 
+/// Subscribes to every event.
+const ALWAYS: &str = "always";
+
 /// A version-control event a task can subscribe to.
+///
+/// The ones with staged files come first: without an event, a task receives the
+/// files of its first one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
 pub enum Event {
     /// Before a commit is created.
     PreCommit,
+    /// Before a merge commit is created, when the merge has no conflict.
+    PreMergeCommit,
+    /// Before `git am` commits a patch.
+    PreApplypatch,
+    /// Before the editor of the commit message opens.
+    PrepareCommitMsg,
     /// When the commit message is written.
     CommitMsg,
+    /// When `git am` reads the message of a patch.
+    ApplypatchMsg,
     /// Before commits are pushed.
     PrePush,
+    /// Before a branch is rebased.
+    PreRebase,
+    /// After a checkout, a switch, a clone or a new worktree.
+    PostCheckout,
+    /// After a merge, including the one of `git pull`.
+    PostMerge,
+    /// After an amend or a rebase.
+    PostRewrite,
 }
 
 impl Event {
     /// Every supported event.
-    pub(crate) const ALL: [Self; 3] = [Self::PreCommit, Self::CommitMsg, Self::PrePush];
+    pub(crate) const ALL: [Self; 11] = [
+        Self::PreCommit,
+        Self::PreMergeCommit,
+        Self::PreApplypatch,
+        Self::PrepareCommitMsg,
+        Self::CommitMsg,
+        Self::ApplypatchMsg,
+        Self::PrePush,
+        Self::PreRebase,
+        Self::PostCheckout,
+        Self::PostMerge,
+        Self::PostRewrite,
+    ];
 
     /// The event's name, identical in the tag and in Git.
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::PreCommit => "pre-commit",
+            Self::PreMergeCommit => "pre-merge-commit",
+            Self::PreApplypatch => "pre-applypatch",
+            Self::PrepareCommitMsg => "prepare-commit-msg",
             Self::CommitMsg => "commit-msg",
+            Self::ApplypatchMsg => "applypatch-msg",
             Self::PrePush => "pre-push",
+            Self::PreRebase => "pre-rebase",
+            Self::PostCheckout => "post-checkout",
+            Self::PostMerge => "post-merge",
+            Self::PostRewrite => "post-rewrite",
         }
     }
 
     /// The policy of a task without a `hook:files:*` tag.
     pub(crate) const fn default_policy(self) -> FilePolicy {
-        match self {
-            Self::PreCommit => FilePolicy::Staged,
-            Self::CommitMsg | Self::PrePush => FilePolicy::None,
+        if self.has_staged_files() {
+            FilePolicy::Staged
+        } else {
+            FilePolicy::None
         }
     }
 
     /// Whether the staged paths are what the event is about.
-    const fn has_staged_files(self) -> bool {
-        matches!(self, Self::PreCommit)
+    pub(crate) const fn has_staged_files(self) -> bool {
+        matches!(
+            self,
+            Self::PreCommit | Self::PreMergeCommit | Self::PreApplypatch
+        )
+    }
+
+    /// Whether the event is about a commit message.
+    pub(crate) const fn has_message(self) -> bool {
+        matches!(
+            self,
+            Self::PrepareCommitMsg | Self::CommitMsg | Self::ApplypatchMsg
+        )
+    }
+
+    /// Whether Git triggers the event once the operation is done, so that a
+    /// failure cannot stop it.
+    pub(crate) const fn is_after_the_operation(self) -> bool {
+        matches!(
+            self,
+            Self::PostCheckout | Self::PostMerge | Self::PostRewrite
+        )
+    }
+
+    /// Whether the tasks can run without Git: they check files, while the other
+    /// events need a message or react to an operation.
+    pub(crate) const fn runs_by_hand(self) -> bool {
+        self.has_staged_files() || matches!(self, Self::PrePush)
     }
 
     pub(crate) fn parse(name: &str) -> Option<Self> {
@@ -153,6 +222,8 @@ impl HookTags {
                     task: task.to_owned(),
                     tag: tag.to_owned(),
                 });
+            } else if name == ALWAYS {
+                events.extend(Event::ALL);
             } else {
                 // Rejected rather than ignored: a misspelled event would
                 // otherwise be a check that silently never runs.
@@ -227,47 +298,76 @@ mod tests {
 
     use super::*;
 
-    /// The policy for each of `Event::ALL`, in order.
-    fn policies(tags: &[&str]) -> [Option<FilePolicy>; 3] {
+    /// The events of the task with their policies, in the order of `Event::ALL`.
+    fn policies(tags: &[&str]) -> Vec<(Event, FilePolicy)> {
         let hook = HookTags::parse("lint", tags)
             .expect("the tags are valid")
             .expect("the task has hook tags");
-        Event::ALL.map(|event| hook.policy_for(event))
+        Event::ALL
+            .into_iter()
+            .filter_map(|event| Some((event, hook.policy_for(event)?)))
+            .collect()
     }
 
     #[rstest]
-    #[case::pre_commit(&["hook:pre-commit"], [Some(FilePolicy::Staged), None, None])]
-    #[case::commit_msg(&["hook:commit-msg"], [None, Some(FilePolicy::None), None])]
-    #[case::pre_push(&["hook:pre-push"], [None, None, Some(FilePolicy::None)])]
-    #[case::several_events(
-        &["hook:pre-push", "hook:pre-commit"],
-        [Some(FilePolicy::Staged), None, Some(FilePolicy::None)]
-    )]
-    fn each_event_has_its_own_default_policy(
-        #[case] tags: &[&str],
-        #[case] expected: [Option<FilePolicy>; 3],
-    ) {
-        assert_eq!(policies(tags), expected);
+    #[case::pre_commit("pre-commit", FilePolicy::Staged)]
+    #[case::pre_merge_commit("pre-merge-commit", FilePolicy::Staged)]
+    #[case::pre_applypatch("pre-applypatch", FilePolicy::Staged)]
+    #[case::prepare_commit_msg("prepare-commit-msg", FilePolicy::None)]
+    #[case::commit_msg("commit-msg", FilePolicy::None)]
+    #[case::applypatch_msg("applypatch-msg", FilePolicy::None)]
+    #[case::pre_push("pre-push", FilePolicy::None)]
+    #[case::pre_rebase("pre-rebase", FilePolicy::None)]
+    #[case::post_checkout("post-checkout", FilePolicy::None)]
+    #[case::post_merge("post-merge", FilePolicy::None)]
+    #[case::post_rewrite("post-rewrite", FilePolicy::None)]
+    fn each_event_has_its_own_default_policy(#[case] name: &str, #[case] policy: FilePolicy) {
+        let event = Event::parse(name).unwrap();
+
+        assert_eq!(policies(&[&format!("hook:{name}")]), [(event, policy)]);
+    }
+
+    #[test]
+    fn the_command_line_and_the_tags_name_the_events_alike() {
+        for event in Event::ALL {
+            let value = event.to_possible_value().unwrap();
+            assert_eq!(value.get_name(), event.name());
+        }
+    }
+
+    #[test]
+    fn always_subscribes_to_every_event_with_its_default_files() {
+        let expected: Vec<_> = Event::ALL
+            .into_iter()
+            .map(|event| (event, event.default_policy()))
+            .collect();
+
+        assert_eq!(policies(&["hook:always"]), expected);
+        // An event tag next to it changes nothing.
+        assert_eq!(policies(&["hook:pre-push", "hook:always"]), expected);
     }
 
     #[rstest]
-    #[case::staged(
-        &["hook:pre-commit", "hook:files:staged"],
-        [Some(FilePolicy::Staged), None, None]
-    )]
-    #[case::none(
-        &["hook:pre-commit", "hook:files:none"],
-        [Some(FilePolicy::None), None, None]
-    )]
-    #[case::all_events(
-        &["hook:files:all", "hook:pre-commit", "hook:commit-msg", "hook:pre-push"],
-        [Some(FilePolicy::All); 3]
-    )]
-    fn an_explicit_policy_overrides_the_default_of_every_event(
+    #[case::staged(&["hook:pre-commit", "hook:files:staged"], FilePolicy::Staged)]
+    #[case::none(&["hook:pre-commit", "hook:files:none"], FilePolicy::None)]
+    #[case::all(&["hook:pre-commit", "hook:files:all"], FilePolicy::All)]
+    fn an_explicit_policy_overrides_the_default(
         #[case] tags: &[&str],
-        #[case] expected: [Option<FilePolicy>; 3],
+        #[case] expected: FilePolicy,
     ) {
-        assert_eq!(policies(tags), expected);
+        assert_eq!(policies(tags), [(Event::PreCommit, expected)]);
+    }
+
+    #[test]
+    fn an_explicit_policy_applies_to_every_event() {
+        let policies = policies(&["hook:files:all", "hook:always"]);
+
+        assert_eq!(policies.len(), Event::ALL.len());
+        assert!(
+            policies
+                .iter()
+                .all(|(_, policy)| *policy == FilePolicy::All)
+        );
     }
 
     #[test]
@@ -278,7 +378,7 @@ mod tests {
             "hook:pre-commit",
             "hook:files:all",
         ];
-        assert_eq!(policies(&tags), [Some(FilePolicy::All), None, None]);
+        assert_eq!(policies(&tags), [(Event::PreCommit, FilePolicy::All)]);
     }
 
     #[rstest]
@@ -305,12 +405,13 @@ mod tests {
     fn project_tags_are_ignored_next_to_hook_tags() {
         assert_eq!(
             policies(&["lint", "hook:pre-commit", "slow"]),
-            [Some(FilePolicy::Staged), None, None]
+            [(Event::PreCommit, FilePolicy::Staged)]
         );
     }
 
     #[rstest]
-    #[case::unsupported_event(&["hook:post-merge"], "unknown_event")]
+    #[case::unsupported_event(&["hook:post-commit"], "unknown_event")]
+    #[case::staged_always(&["hook:always", "hook:files:staged"], "staged_files_unavailable")]
     #[case::empty_event(&["hook:"], "unknown_event")]
     #[case::wrong_case(&["hook:Pre-Commit"], "unknown_event")]
     #[case::files_without_policy(&["hook:pre-commit", "hook:files"], "unknown_event")]

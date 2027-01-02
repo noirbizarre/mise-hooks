@@ -85,11 +85,18 @@ pub enum Command {
         event: Option<Event>,
     },
 
-    /// Install the Git hooks.
+    /// Install the Git hooks of the events that have tasks.
     ///
+    /// The hooks of the other events are removed. Run it again after you change the hook tags.
     /// Hooks are installed for the current worktree when Git has a separate configuration for each one
     /// (extensions.worktreeConfig), and for the whole repository otherwise. Existing hooks keep running.
     Install {
+        /// Only install the hooks of these events, among the ones that have tasks.
+        #[arg(value_name = "EVENT")]
+        events: Vec<Event>,
+        /// Do not install the hooks of these events.
+        #[arg(long, value_name = "EVENT", num_args = 1.., conflicts_with = "events")]
+        exclude: Vec<Event>,
         /// Install for the whole repository, with all its worktrees.
         #[arg(long)]
         repo: bool,
@@ -253,6 +260,25 @@ mod tests {
             assert_eq!((run.event, run.all), (event, all));
             assert_eq!(run.args, args);
         }
+    }
+
+    #[rstest]
+    #[case::repeated(&["--exclude", "pre-push", "--exclude", "post-merge"])]
+    #[case::listed(&["--exclude", "pre-push", "post-merge"])]
+    fn several_events_can_be_excluded(#[case] line: &[&str]) {
+        let cli = Cli::try_parse_from([&["mh", "install"], line].concat()).unwrap();
+
+        let Some(Command::Install { exclude, .. }) = cli.command else {
+            panic!("not the install subcommand");
+        };
+        assert_eq!(exclude, [Event::PrePush, Event::PostMerge]);
+    }
+
+    #[test]
+    fn events_cannot_be_both_selected_and_excluded() {
+        let line = ["mh", "install", "pre-commit", "--exclude", "pre-push"];
+
+        assert!(Cli::try_parse_from(line).is_err());
     }
 
     #[test]

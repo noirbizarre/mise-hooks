@@ -271,8 +271,8 @@ fn an_unknown_event_lists_the_known_ones() {
     let sandbox = Sandbox::new();
 
     sandbox
-        .mh(sandbox.root(), &["post-merge"])
+        .mh(sandbox.root(), &["post-commit"])
         .assert()
         .code(2)
-        .stderr(contains("pre-commit, commit-msg, pre-push"));
+        .stderr(contains("pre-commit, pre-merge-commit").and(contains("post-rewrite")));
 }

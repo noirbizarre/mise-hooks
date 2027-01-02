@@ -51,7 +51,7 @@ versions of the tools are then declared twice, or the configuration file only co
   [limitations](git-hooks.md#limitations).
 - **Corrections must be added to the commit automatically.** mise-hooks stops the commit so that you review them. prek,
   hk and Lefthook can stage them.
-- **You need another Git hook** than `pre-commit`, `commit-msg` and `pre-push`.
+- **You need a Git hook that [has no event tag](hook-tags.md#event-tags)**, such as `post-commit` or a hook of a server.
 - **Some developers cannot use Git 2.54 or later.**
 
 ## Can I use mise-hooks beside another hook tool?

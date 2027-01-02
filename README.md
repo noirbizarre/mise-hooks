@@ -66,7 +66,7 @@ The `mise-hooks` package installs the `mh` executable.
    tags = ["hook:pre-push"]
    ```
 
-2. Install the tools and the hooks. The hooks you already have keep running:
+2. Install the tools and the hooks of the events that have tasks. The hooks you already have keep running:
 
    ```bash
    mise install

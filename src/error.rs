@@ -20,6 +20,13 @@ fn files_tag(policy: FilePolicy) -> Marked {
     code(format!("hook:files:{policy}"))
 }
 
+/// The names of the events, each with `prefix`.
+fn events(prefix: &str) -> String {
+    Event::ALL
+        .map(|event| code(format!("{prefix}{event}")).to_string())
+        .join(", ")
+}
+
 /// Everything that can go wrong.
 ///
 /// Diagnostic codes are `mise_hooks::<module>::<kind>`. A code is a public
@@ -139,6 +146,17 @@ pub(crate) enum Error {
     )]
     NotARepository,
 
+    /// The hooks follow the tasks, which need files on disk to be read.
+    #[error("there is no worktree to read the tasks from")]
+    #[diagnostic(
+        code(mise_hooks::install::no_worktree),
+        help(
+            "run {} from a worktree of this repository",
+            command("mh install --repo")
+        )
+    )]
+    NoWorktree,
+
     /// Git reported an error, such as a configuration file it cannot write.
     #[error("{} failed:\n{message}", miette_console::command(.command))]
     #[diagnostic(
@@ -157,14 +175,12 @@ pub(crate) enum Error {
     #[diagnostic(
         code(mise_hooks::filter::invalid),
         help(
-            "use {}, {} or {}, with one or more of {}, {} and {} separated by commas; \
+            "use {}, {} or {}, with one or more events among {}, separated by commas; \
              to run every hook, unset the variable",
             code("off"),
             code("only:<events>"),
             code("skip:<events>"),
-            code("pre-commit"),
-            code("commit-msg"),
-            code("pre-push")
+            events("")
         ),
         url(
             "https://github.com/noirbizarre/mise-hooks/blob/main/docs/git-hooks.md#skip-hooks-for-one-command"
@@ -188,13 +204,13 @@ pub(crate) enum Error {
         reason: std::io::Error,
     },
 
-    /// The refs to push cannot be saved for the tasks.
-    #[error("the list of refs to push could not be saved: {reason}")]
+    /// The standard input of the hook cannot be saved for the tasks.
+    #[error("what Git sent to the hook could not be saved: {reason}")]
     #[diagnostic(
         code(mise_hooks::run::push_refs),
         help("check that the temporary directory is writable and not full")
     )]
-    PushRefs {
+    HookInput {
         /// Why.
         reason: std::io::Error,
     },
@@ -452,11 +468,10 @@ pub(crate) enum Error {
     #[diagnostic(
         code(mise_hooks::tags::unknown_event),
         help(
-            "use {}, {} or {}; \
+            "use {} or one of {}; \
              to choose the files to pass, use {}, {} or {}",
-            code("hook:pre-commit"),
-            code("hook:commit-msg"),
-            code("hook:pre-push"),
+            code("hook:always"),
+            events("hook:"),
             code("hook:files:staged"),
             code("hook:files:all"),
             code("hook:files:none")
@@ -506,7 +521,7 @@ pub(crate) enum Error {
     #[error("task {} has {} but no hook event", identifier(.task), files_tag(*.policy))]
     #[diagnostic(
         code(mise_hooks::tags::file_policy_without_event),
-        help("add {}, {} or {}, or remove {}", code("hook:pre-commit"), code("hook:commit-msg"), code("hook:pre-push"), files_tag(*policy))
+        help("add an event tag such as {}, or remove {}", code("hook:pre-commit"), files_tag(*policy))
     )]
     FilePolicyWithoutEvent {
         /// The task carrying the tag.

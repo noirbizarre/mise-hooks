@@ -17,9 +17,9 @@ const HOOK_RAN: &str = "ran pre-commit";
 
 const INSTALLED: &str = "\
 Hooks for the whole repository:
-  pre-commit  installed
-  commit-msg  installed
-  pre-push    installed
+  pre-commit          installed
+  commit-msg          installed
+  pre-push            installed
 ";
 
 /// A repository whose tasks print the event they run for.
@@ -191,7 +191,7 @@ fn an_earlier_installation_is_updated() {
 
     let output = sandbox.mh_ok(&repo, &["install"]);
 
-    assert!(output.contains("pre-commit  updated"), "{output}");
+    assert!(output.contains("pre-commit          updated"), "{output}");
     assert_eq!(sandbox.config(&repo), expected);
 }
 
@@ -206,7 +206,7 @@ fn a_hook_disabled_by_the_user_stays_disabled() {
 
     let output = sandbox.mh_ok(&repo, &["install"]);
 
-    assert!(output.contains("pre-commit  disabled"), "{output}");
+    assert!(output.contains("pre-commit          disabled"), "{output}");
     assert!(!sandbox.commit(&repo).contains(HOOK_RAN));
 }
 
@@ -258,7 +258,7 @@ fn uninstalling_twice_is_not_an_error() {
     let second = sandbox.mh_ok(&repo, &["uninstall"]);
 
     assert_eq!(first.matches("  removed").count(), 3, "{first}");
-    assert_eq!(second.matches("  not installed").count(), 3, "{second}");
+    assert!(second.contains("none installed"), "{second}");
 }
 
 /// A repository with a second worktree, and separate configurations or not.
@@ -330,11 +330,17 @@ fn a_bare_repository_installs_for_its_worktrees() {
     );
     fs::write(linked.join("mise.toml"), TASKS).unwrap();
 
-    assert_eq!(sandbox.mh_ok(&bare, &["install"]), INSTALLED);
-
     // `core.bare` is shared here, and would make the worktree look bare.
     sandbox.git(&bare, &["config", "--worktree", "core.bare", "true"]);
     sandbox.git(&bare, &["config", "--local", "--unset", "core.bare"]);
+    // There are no files to read the tasks from.
+    sandbox
+        .mh(&bare, &["install", "--repo"])
+        .assert()
+        .failure()
+        .stderr(contains("mise_hooks::install::no_worktree"));
+    assert_eq!(sandbox.mh_ok(&linked, &["install", "--repo"]), INSTALLED);
+
     assert!(sandbox.commit(&linked).contains(HOOK_RAN));
 }
 

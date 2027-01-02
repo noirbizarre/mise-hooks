@@ -1,18 +1,43 @@
 # Git hooks
 
-Run `mh install` once in a clone to run the [tagged tasks](hook-tags.md) on the `pre-commit`, `commit-msg` and
-`pre-push` hooks:
+Run `mh install` in a clone to run the [tagged tasks](hook-tags.md) on Git hooks. It installs the hooks of the events
+that have at least one task:
 
 ```console
 $ mh install
 Hooks for the whole repository:
-  pre-commit  installed
-  commit-msg  installed
-  pre-push    installed
+  pre-commit          installed
+  pre-push            installed
 ```
 
 Git 2.54 or later is required, because it is the first version that runs hooks declared in its configuration.
 `mh install` stops with an error on an earlier version.
+
+## Choose the hooks to install
+
+The hooks follow the tags of the tasks in the current worktree. Run `mh install` again after you add or remove an event
+tag: it installs the missing hooks and removes the ones of the events that have no task anymore. Once hooks are
+installed, `mh list` marks the events that have tasks but no hook.
+
+To only install some of them, name the events, or exclude some:
+
+```bash
+# Only these events, among the ones that have tasks
+mh install pre-commit pre-push
+
+# All the events that have tasks, except these
+mh install --exclude pre-push post-merge
+```
+
+- **An event without a task is not installed**, even when you name it. `hook:always` gives every event a task.
+- **An excluded event is not installed**, even with `hook:always`.
+- **Names and `--exclude` cannot be combined.**
+- **The choice is not saved.** The next `mh install` without these arguments installs all the events again. A project
+  that runs `mh install` in [`postinstall`](#install-the-hooks-automatically) must write the arguments there.
+- **Worktrees that share one Git configuration share the hooks.** An installation from one branch removes the hooks of
+  the events that only another branch uses. Enable `extensions.worktreeConfig` to give each worktree its own hooks.
+- **The root of a bare repository has no files to read the tasks from.** Run `mh install --repo` from one of its
+  worktrees.
 
 ## View the results
 
@@ -52,27 +77,34 @@ Mise keeps the last 4 MiB of the output of each task. To read it again, includin
 
 ## When a task fails
 
-All the tasks of the event run, even after one fails, so that one attempt shows every problem. Git then stops the commit
-or the push. Mise decides the order of the tasks, runs their dependencies and runs independent tasks in parallel.
+All the tasks of the event run, even after one fails, so that one attempt shows every problem. Git then stops the
+operation, such as the commit or the push. Mise decides the order of the tasks, runs their dependencies and runs
+independent tasks in parallel.
 
 To run the same tasks without a commit, [run them by hand](#run-the-tasks-by-hand).
 
-To commit or push without any hook, use the `--no-verify` option of Git. To only skip the tasks of mise-hooks, or the tasks
-of some events, [set `MH_HOOKS`](#skip-hooks-for-one-command).
+A `post-checkout`, `post-merge` or `post-rewrite` hook runs after Git completed the operation, so a failure cannot undo
+it. `mh` says so under the results. After a failed `post-checkout` task, `git checkout` and `git switch` also exit with
+an error, although the checkout happened.
+
+To commit or push without any hook, use the `--no-verify` option of Git. To only skip the tasks of mise-hooks, or the
+tasks of some events, [set `MH_HOOKS`](#skip-hooks-for-one-command). Git does [not skip
+`prepare-commit-msg`](https://git-scm.com/docs/githooks#_prepare_commit_msg) with `--no-verify`.
 
 ## Run the tasks by hand
 
-Run `mh` to check your staged files before you commit, or all the files of the project, for example after you add a task:
+Run `mh` to check your staged files before you commit, or all the files of the project, for example after you add a
+task:
 
 | Command | Tasks | Files |
 |---|---|---|
-| `mh` | All the events | Staged files |
-| `mh --all` or `mh -a` | All the events | All the files that Git tracks |
+| `mh` | `pre-commit`, `pre-merge-commit`, `pre-applypatch` and `pre-push` | Staged files |
+| `mh --all` or `mh -a` | The same | All the files that Git tracks |
 | `mh pre-commit` | `pre-commit` only | Staged files |
 | `mh --all pre-commit` | `pre-commit` only | All the files that Git tracks |
 
-`mh run` accepts the same arguments: `mh run pre-commit` is the same as `mh pre-commit`. Only `mh run` with an event works
-in mise-hooks 0.1.0.
+`mh run` accepts the same arguments: `mh run pre-commit` is the same as `mh pre-commit`. Only `mh run` with an event
+works in mise-hooks 0.1.0.
 
 Without an event:
 
@@ -80,16 +112,16 @@ Without an event:
   event.
 - **A task runs when a file matches its `sources` and its [type tags](hook-tags.md#type-tags)**, including the tasks of
   `pre-push`. A task without files, `sources` or type tags always runs.
-- **Tasks that only have `hook:commit-msg` do not run**, because there is no commit message to read. `mh` writes their
-  names.
+- **Tasks that only have other events do not run.** There is no commit message to read, and no Git operation to react
+  to. `mh` writes their names.
 - **`MH_EVENT` is not set.** [`mh check branch`](checks.md#branch) therefore finds nothing.
 
 With `--all`, a task with `hook:files:staged` receives all its matching files, and a task with `hook:files:none` still
 receives none. The command fails when a task modifies a file, and lists the modified files. Mise still skips a task that
 is up to date for the same files.
 
-The operating system limits the length of a command, so `mh --all` can fail with `Argument list too long` in a project with
-thousands of files. Use `hook:files:none` for a task that selects its files itself.
+The operating system limits the length of a command, so `mh --all` can fail with `Argument list too long` in a project
+with thousands of files. Use `hook:files:none` for a task that selects its files itself.
 
 ## Skip hooks for one command
 
@@ -115,13 +147,15 @@ MH_HOOKS=skip:pre-push git push
 | `only:<events>` | The events in the list |
 | `skip:<events>` | The events that are not in the list |
 
-The events are `pre-commit`, `commit-msg` and `pre-push`, separated by commas and without spaces.
+The events are the [names of the event tags](hook-tags.md#event-tags) without `hook:`, separated by commas and without
+spaces. `always` is not an event.
 
 - **Skipped event:** Git continues, and `mh` writes a message such as `mise-hooks: pre-push skipped by MH_HOOKS=off`.
-- **Invalid value:** the commit or the push stops with an error, so that a spelling mistake does not skip a check.
-- **Other commands:** `mh` also uses the variable when you [run the tasks by hand](#run-the-tasks-by-hand). `mh list` ignores it.
-- **Other hooks:** the variable only concerns the tasks of mise-hooks. Your [existing hooks](#existing-hooks) keep running,
-  unlike with `--no-verify`.
+- **Invalid value:** the Git operation stops with an error, so that a spelling mistake does not skip a check.
+- **Other commands:** `mh` also uses the variable when you [run the tasks by hand](#run-the-tasks-by-hand). `mh list`
+  ignores it.
+- **Other hooks:** the variable only concerns the tasks of mise-hooks. Your [existing hooks](#existing-hooks) keep
+  running, unlike with `--no-verify`.
 
 The processes that a command starts receive the variable too, including the Git commands of a script. To skip an event
 each time, [disable its hook](#update-or-remove-the-hooks) instead.
@@ -152,6 +186,9 @@ and `mh` lists the modified files. Review the changes, run `git add`, then commi
 
 On the next commit, all the tasks concerned by these files run again, even those that Mise considers up to date.
 
+The same applies to `pre-merge-commit` and `pre-applypatch`. Review the changes, run `git add`, then finish the merge
+with `git commit` or the patch with `git am --continue`.
+
 When a formatter and a linter check the same files, add `wait_for` to the linter so that it reads the formatted version:
 
 ```toml
@@ -162,8 +199,8 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit"]
 ```
 
-The commit does not stop when the task stages its own changes with `git add`. In that case, `wait_for` is
-necessary: without it, the commit can contain a version that the linter did not read.
+The commit does not stop when the task stages its own changes with `git add`. In that case, `wait_for` is necessary:
+without it, the commit can contain a version that the linter did not read.
 
 ## Existing hooks
 
@@ -199,13 +236,13 @@ installs the tools in each of them:
 postinstall = ["mh install"]
 ```
 
-[Get started](getting-started.md) describes this setup, and how a developer
-[opts out of it](getting-started.md#do-not-install-the-hooks-automatically).
+[Get started](getting-started.md) describes this setup, and how a developer [opts out of
+it](getting-started.md#do-not-install-the-hooks-automatically).
 
 ## Update or remove the hooks
 
-- **Update:** run `mh install` again. It replaces the hooks from an earlier version of mise-hooks and does not create
-  duplicates.
+- **Update:** run `mh install` again. It replaces the hooks from an earlier version of mise-hooks, removes the ones that
+  have no task and does not create duplicates.
 - **Disable one hook:** run `git config hook.mise-hooks-pre-push.enabled false`. In a repository that has
   `extensions.worktreeConfig` enabled, add `--worktree` to only disable it there. `mh install` keeps this setting.
 - **Remove:** run `mh uninstall`, or `mh uninstall --repo` for hooks installed with `--repo`. It only removes the
@@ -213,20 +250,25 @@ postinstall = ["mh install"]
 
 ## Limitations
 
-- **Partly staged files:** tasks read the version on disk, not the staged version. A problem in changes that are not staged
-  can stop the commit, and a problem that these changes correct is not found.
-  [Issue #7](https://github.com/noirbizarre/mise-hooks/issues/7) proposes isolated copies.
-- **Commits with thousands of files:** a task that receives files fails with `Argument list too long` when their paths exceed
-  the limit of the operating system. Use `hook:files:none` for this task, or read
-  [issue #15](https://github.com/noirbizarre/mise-hooks/issues/15).
-- **File names that are not valid UTF-8:** `mh` stops with an error when a task must receive such a file, because Mise would
-  change its name.
+- **Partly staged files:** tasks read the version on disk, not the staged version. A problem in changes that are not
+  staged can stop the commit, and a problem that these changes correct is not found. [Issue
+  #7](https://github.com/noirbizarre/mise-hooks/issues/7) proposes isolated copies.
+- **A new worktree:** `git worktree add` runs the `post-checkout` tasks in the new worktree. They fail when Mise does
+  not trust its configuration.
+- **A task that runs Git:** a `post-checkout` task that runs `git checkout` triggers the event again.
+- **Merges with conflicts:** Git runs neither `pre-merge-commit` nor `post-merge`. The `git commit` that ends the merge
+  runs `pre-commit`.
+- **Commits with thousands of files:** a task that receives files fails with `Argument list too long` when their paths
+  exceed the limit of the operating system. Use `hook:files:none` for this task, or read [issue
+  #15](https://github.com/noirbizarre/mise-hooks/issues/15).
+- **File names that are not valid UTF-8:** `mh` stops with an error when a task must receive such a file, because Mise
+  would change its name.
 
 ## Troubleshooting
 
-- **`mh: not found` during a commit:** the hook first uses the path of the `mh` executable that installed it, then searches
-  `PATH`. This error means that both are missing. Install mise-hooks again, then run `mh install`. To remove the hooks
-  without `mh`, run `git config --remove-section hook.mise-hooks-pre-commit`, and do the same for `commit-msg` and
-  `pre-push`.
+- **`mh: not found` during a commit:** the hook first uses the path of the `mh` executable that installed it, then
+  searches `PATH`. This error means that both are missing. Install mise-hooks again, then run `mh install`. To remove
+  the hooks without `mh`, run `git config --remove-section hook.mise-hooks-pre-commit`, and do the same for each
+  installed event. `git config --get-regexp '^hook\.mise-hooks-'` lists them.
 - **Hooks do not run in a graphical Git client:** the client may include its own version of Git. Versions earlier than
   2.54 ignore these hooks without an error.
