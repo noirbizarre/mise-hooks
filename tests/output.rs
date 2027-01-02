@@ -16,7 +16,7 @@ use predicates::str::contains;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 
-use common::{Sandbox, script};
+use common::{Sandbox, script, std_command};
 
 /// A repository with these `pre-push` tasks, which need no file.
 fn repository(tasks: &[(&str, &str)]) -> (Sandbox, PathBuf) {
@@ -214,16 +214,7 @@ fn a_failure_keeps_the_colors_of_the_tool() {
 fn spawn(sandbox: &Sandbox, repo: &std::path::Path) -> std::process::Child {
     use std::os::unix::process::CommandExt;
 
-    let isolated = sandbox.mh(repo, &["pre-push"]);
-    let mut command = Command::new(isolated.get_program());
-    command.args(isolated.get_args()).current_dir(repo);
-    for (name, value) in isolated.get_envs() {
-        match value {
-            Some(value) => command.env(name, value),
-            None => command.env_remove(name),
-        };
-    }
-    command
+    std_command(&sandbox.mh(repo, &["pre-push"]))
         // Like a terminal, which interrupts a whole group of processes.
         .process_group(0)
         .stdout(Stdio::piped())
@@ -251,6 +242,17 @@ fn a_result_appears_while_the_other_tasks_run() {
 }
 
 #[test]
+fn a_closed_output_does_not_change_the_exit_code() {
+    let (sandbox, repo) = repository(&[("lint", "run = 'sleep 0.5; exit 3'")]);
+
+    let mut child = spawn(&sandbox, &repo);
+    // As `head` does when it has enough lines.
+    drop(child.stdout.take());
+
+    assert_eq!(child.wait().unwrap().code(), Some(3));
+}
+
+#[test]
 fn an_interruption_stops_the_tasks_and_names_them() {
     let (sandbox, repo) = repository(&[
         ("quick", "run = 'true'"),
@@ -274,6 +276,30 @@ fn an_interruption_stops_the_tasks_and_names_them() {
     assert!(stdout.contains("! slow   cancelled"), "{stdout}");
     assert!(stdout.ends_with("\n1 passed · 1 cancelled\n"), "{stdout}");
     assert!(!repo.join("ended").exists());
+}
+
+#[test]
+fn a_success_without_a_report_is_an_error() {
+    let (sandbox, repo) = repository(&[("lint", "run = 'true'")]);
+    let stub = sandbox.path("bin/mise");
+    script(
+        &stub,
+        r#"case "$*" in
+--version) echo '2027.1.0 linux-x64 (2027-01-01)' ;;
+*--report-file*) ;;
+*) echo '[{"name": "lint", "tags": ["hook:pre-push"]}]' ;;
+esac"#,
+    );
+    let path = std::env::var("PATH").unwrap();
+    let path = format!("{}:{path}", stub.parent().unwrap().display());
+
+    // Otherwise the checks would seem to have run.
+    sandbox
+        .mh(&repo, &["pre-push"])
+        .env("PATH", path)
+        .assert()
+        .failure()
+        .stderr(contains("mise_hooks::mise::report"));
 }
 
 #[test]
