@@ -1,0 +1,24 @@
+# The tools and tasks of the project. Each task is declared once: run it with
+# `mise run`, and its tags also run it on Git hooks.
+
+[tools]
+rust = { version = "stable", components = ["rustfmt", "clippy"] }
+
+[tasks.format]
+run = "cargo fmt"
+sources = ["**/*.rs"]
+# Cargo finds the files and the edition of the project itself.
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks.lint]
+run = "cargo clippy --locked --all-targets -- -D warnings"
+# Read the files after the formatter has changed them.
+wait_for = "format"
+sources = ["**/*.rs", "Cargo.toml", "Cargo.lock"]
+# Clippy compiles whole packages, and cannot check one file.
+tags = ["hook:pre-commit", "hook:files:none"]
+
+[tasks.tests]
+run = "cargo test --locked"
+sources = ["**/*.rs", "Cargo.toml", "Cargo.lock"]
+tags = ["hook:pre-push"]
