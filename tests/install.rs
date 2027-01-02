@@ -44,12 +44,16 @@ fn installed_hooks_run_on_every_event() {
         &repo,
         &["init", "--quiet", "--bare", remote.to_str().unwrap()],
     );
-    let push = sandbox.git(
-        &repo,
-        &["push", "--quiet", remote.to_str().unwrap(), "HEAD:main"],
-    );
+    let push = sandbox
+        .git_command(
+            &repo,
+            &["push", "--quiet", remote.to_str().unwrap(), "HEAD:main"],
+        )
+        .env("MH_VERBOSE", "1")
+        .assert()
+        .success();
     // Git leaves the output of this hook alone, unlike the others.
-    let push = String::from_utf8(push.stdout).unwrap();
+    let push = String::from_utf8(push.get_output().stdout.clone()).unwrap();
     assert!(push.contains("ran pre-push"), "{push}");
 }
 
@@ -69,6 +73,7 @@ fn the_environment_selects_the_events_of_a_commit(
     let config = sandbox.config(&repo);
 
     let mut commit = sandbox.git_command(&repo, &["commit", "--allow-empty", "-m", "test"]);
+    commit.env("MH_VERBOSE", "1");
     if let Some(value) = value {
         commit.env("MH_HOOKS", value);
     }
@@ -92,6 +97,7 @@ fn an_invalid_selection_of_events_stops_the_commit() {
     sandbox
         .git_command(&repo, &["commit", "--allow-empty", "-m", "test"])
         .env("MH_HOOKS", "skip:lint")
+        .env("MH_VERBOSE", "1")
         .assert()
         .failure()
         .stderr(contains("mise_hooks::filter::invalid").and(contains(HOOK_RAN).not()));
@@ -118,6 +124,7 @@ fn a_skipped_push_with_many_refs_succeeds() {
     sandbox
         .git_command(&repo, &["push", "--quiet", "--all", remote])
         .env("MH_HOOKS", "skip:pre-push")
+        .env("MH_VERBOSE", "1")
         .assert()
         .success()
         .stdout(contains("ran pre-push").not())

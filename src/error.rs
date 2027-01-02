@@ -47,8 +47,8 @@ pub(crate) enum Error {
         reason: std::io::Error,
     },
 
-    /// Mise is older than task tags.
-    #[error("this version of Mise does not support task tags")]
+    /// Mise is older than what mise-hooks needs.
+    #[error("this version of Mise is too old for mise-hooks")]
     #[diagnostic(
         code(mise_hooks::mise::outdated),
         help(
@@ -86,6 +86,17 @@ pub(crate) enum Error {
         /// Why.
         reason: serde_json::Error,
     },
+
+    /// Mise succeeded, but did not say how the tasks ended.
+    #[error("Mise did not report the results of the tasks")]
+    #[diagnostic(
+        code(mise_hooks::mise::report),
+        help(
+            "view the output of the tasks with {}, and check that Mise is up to date",
+            command("mh --verbose")
+        )
+    )]
+    MiseReport,
 
     /// There is no `git` executable.
     #[error("{} is not installed, or not in {}", command("git"), code("PATH"))]
@@ -184,6 +195,28 @@ pub(crate) enum Error {
         help("check that the temporary directory is writable and not full")
     )]
     PushRefs {
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// The files that receive the results of Mise cannot be created.
+    #[error("the temporary files of the run could not be created: {reason}")]
+    #[diagnostic(
+        code(mise_hooks::run::temporary_files),
+        help("check that the temporary directory is writable and not full")
+    )]
+    RunFiles {
+        /// Why.
+        reason: std::io::Error,
+    },
+
+    /// The results cannot be written.
+    #[error("the results of the tasks could not be displayed: {reason}")]
+    #[diagnostic(
+        code(mise_hooks::run::display),
+        help("check where the output of the command goes, for example a file on a full disk")
+    )]
+    Display {
         /// Why.
         reason: std::io::Error,
     },

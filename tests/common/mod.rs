@@ -70,8 +70,11 @@ impl Sandbox {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("MISE_TRUSTED_CONFIG_PATHS", self.0.path())
             .env("MISE_GLOBAL_CONFIG_FILE", self.path("global.toml"))
+            // Mise keeps the output of each task there.
+            .env("MISE_STATE_DIR", self.path("state"))
             .env_remove("MISE_ENV")
             .env_remove("MH_HOOKS")
+            .env_remove("MH_VERBOSE")
             .env("GIT_AUTHOR_NAME", "Test")
             .env("GIT_AUTHOR_EMAIL", "test@example.com")
             .env("GIT_COMMITTER_NAME", "Test")
@@ -114,10 +117,12 @@ impl Sandbox {
         assert.get_output().clone()
     }
 
-    /// Commit, and return what the hooks wrote.
+    /// Commit, and return what the hooks and their tasks wrote.
     pub fn commit(&self, dir: &Path) -> String {
-        let output = self.git(dir, &["commit", "--quiet", "--allow-empty", "-m", "test"]);
-        String::from_utf8(output.stderr).unwrap()
+        let args = ["commit", "--quiet", "--allow-empty", "-m", "test"];
+        let mut command = self.git_command(dir, &args);
+        let assert = command.env("MH_VERBOSE", "1").assert().success();
+        String::from_utf8(assert.get_output().stderr.clone()).unwrap()
     }
 
     pub fn config(&self, dir: &Path) -> String {

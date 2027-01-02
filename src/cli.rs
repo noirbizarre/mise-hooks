@@ -35,7 +35,7 @@ const STYLES: Styles = Styles::styled()
     max_term_width = 100,
 )]
 pub struct Cli {
-    /// Increase verbosity. Repeat for more.
+    /// Show the output of the tasks while they run, and the causes of errors.
     #[arg(short, long, global = true, action = clap::ArgAction::Count)]
     pub verbose: u8,
 

@@ -88,8 +88,6 @@ pub(crate) fn for_events<'a>(tasks: &'a [HookTask], events: &[Event]) -> Selecti
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -99,8 +97,7 @@ mod tests {
         Task {
             name: name.to_owned(),
             tags: tags.iter().map(ToString::to_string).collect(),
-            sources: Vec::new(),
-            dir: PathBuf::new(),
+            ..Task::default()
         }
     }
 

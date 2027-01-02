@@ -12,7 +12,7 @@ tags = ["hook:pre-commit"]
 
 ## Where tasks come from
 
-Run `mh list` to view the tasks of each hook. It requires Mise 2026.11.2 or later, the first version with task tags.
+Run `mh list` to view the tasks of each hook. mise-hooks requires Mise 2027.1.0 or later.
 
 - **The `hooks` environment is always active, and it is the only one.** It includes `mise.toml`. Add a
   `mise.hooks.toml` file only when the hooks need something different. The value of `MISE_ENV` is ignored, so an

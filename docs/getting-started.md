@@ -7,7 +7,7 @@ Install mise-hooks with Mise, as a tool of your project. Everyone who works on t
 
 Each developer needs:
 
-- [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later, the first version with task tags
+- [Mise](https://mise.jdx.dev/getting-started.html) 2027.1.0 or later, the first version that tells `mh` when each task starts and ends
 - [Git](https://git-scm.com/downloads) 2.54 or later, the first version that runs hooks declared in its configuration
 
 ## Add mise-hooks to the project

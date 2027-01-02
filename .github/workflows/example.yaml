@@ -25,6 +25,8 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           cache: true
+          # The minimum of mise-hooks, which the cache of the action can precede.
+          min_version: 2027.1.0
       - uses: jdx/mr-boxington-action@v1
         with:
           cache-generation: example-v1

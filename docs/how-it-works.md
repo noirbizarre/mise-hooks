@@ -11,6 +11,7 @@ A team declares each check once, as a [Mise task](https://mise.jdx.dev/tasks/). 
 | Installs the tools and sets the environment variables | Installs and removes the Git hooks |
 | Orders the tasks, runs their dependencies and runs tasks in parallel | Selects the tasks concerned by the staged files |
 | Skips the tasks that are up to date | Passes the files to the tasks |
+| Keeps the output and the status of each task | Displays one result per task, with the output of the failures |
 | | Stops the commit when a task fails or modifies a staged file |
 
 mise-hooks has no configuration file, no list of commands and no cache of its own for the tasks.
@@ -21,7 +22,8 @@ When a developer commits:
 2. `mh` asks Mise for the tasks of the project, and Git for the staged files.
 3. `mh` keeps the tasks tagged `hook:pre-commit` whose `sources` and [file types](hook-tags.md#type-tags) match a
    staged file.
-4. `mh` starts Mise once, with these tasks and their files.
+4. `mh` starts Mise once, with these tasks and their files, and displays
+   [their state and their results](git-hooks.md#view-the-results).
 5. Git creates the commit if all the tasks succeed.
 
 ## `sources` is declared once and used twice

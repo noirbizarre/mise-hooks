@@ -45,7 +45,7 @@ fn stage(sandbox: &Sandbox, repo: &Path, files: &[&str]) {
 
 /// The arguments of the task, or `None` when it did not run.
 fn received(sandbox: &Sandbox, repo: &Path, event: &str) -> Option<Vec<String>> {
-    let output = sandbox.mh_ok(repo, &["run", event]);
+    let output = sandbox.mh_ok(repo, &["--verbose", "run", event]);
     let line = output.lines().find_map(|line| line.split_once("got:"))?.1;
     Some(line.split_whitespace().map(ToOwned::to_owned).collect())
 }

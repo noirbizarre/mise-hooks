@@ -90,7 +90,7 @@ fn mise_follows_the_color_choice(#[case] variable: &str, #[case] colored: bool) 
     .unwrap();
 
     let output = sandbox
-        .mh(&repo, &["run", "pre-commit"])
+        .mh(&repo, &["--verbose", "run", "pre-commit"])
         .env_remove("NO_COLOR")
         .env_remove("CLICOLOR")
         .env_remove("MISE_COLOR")
@@ -102,4 +102,8 @@ fn mise_follows_the_color_choice(#[case] variable: &str, #[case] colored: bool) 
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("lint"), "{stderr}");
     assert_eq!(stderr.contains('\x1b'), colored, "{stderr}");
+    // The results, which `mh` writes itself.
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("1"), "{stdout}");
+    assert_eq!(stdout.contains('\x1b'), colored, "{stdout}");
 }

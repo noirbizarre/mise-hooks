@@ -207,9 +207,8 @@ mod tests {
     fn matches(dir: &str, sources: &[&str], path: &str) -> bool {
         let task = Task {
             name: "lint".to_owned(),
-            tags: Vec::new(),
             sources: sources.iter().map(ToString::to_string).collect(),
-            dir: PathBuf::new(),
+            ..Task::default()
         };
         Sources::new(&task, &location(dir))
             .unwrap()
@@ -271,9 +270,8 @@ mod tests {
     fn an_invalid_pattern_names_its_task() {
         let task = Task {
             name: "lint".to_owned(),
-            tags: Vec::new(),
             sources: vec!["src/{a".to_owned()],
-            dir: PathBuf::new(),
+            ..Task::default()
         };
 
         let error = Sources::new(&task, &location("")).unwrap_err();

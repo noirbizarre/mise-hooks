@@ -79,6 +79,8 @@ src/
 ├── recheck.rs  the files to check again without Mise's cache
 ├── sources.rs  matches paths against `sources`
 ├── mise.rs     the only module that starts Mise
+├── progress.rs the start and the end of the tasks, as Mise sends them
+├── report.rs   what `mh run` displays: the state and the results of the tasks
 ├── git.rs      the only module that starts Git
 ├── tags.rs     the hook tag contract: events, file policies and types
 ├── types.rs    the types of files, from their names

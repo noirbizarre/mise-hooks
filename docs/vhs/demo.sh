@@ -39,9 +39,25 @@ sources = ["src/**/*.py"]
 tags = ["hook:pre-commit"]
 
 [tasks.tests]
-run = "python -m unittest"
-tags = ["hook:pre-push"]
+run = "python -m unittest discover tests"
+tags = ["hook:pre-commit", "hook:files:none"]
 CFG
+  # Slow enough to view the list of the running tasks.
+  cat > tests/test_greeting.py <<'PY'
+import sys
+import time
+import unittest
+
+sys.path.insert(0, "src")
+
+
+class GreetingTest(unittest.TestCase):
+    def test_the_name_is_in_the_greeting(self):
+        from greeting import greet
+
+        time.sleep(3)
+        self.assertIn("Ada", greet("Ada"))
+PY
   git init --quiet --initial-branch=main
   git add .
   git commit --quiet -m "Initial commit"

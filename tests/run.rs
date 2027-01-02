@@ -256,8 +256,8 @@ fn a_file_changed_again_is_checked_again() {
     write(&repo, &["src/.hidden/a.py"]);
     sandbox.git(&repo, &["add", "src"]);
     let run = || {
-        let assert = sandbox.mh(&repo, &["run", "pre-commit"]).assert().success();
-        String::from_utf8_lossy(&assert.get_output().stdout).into_owned()
+        let args = ["--verbose", "run", "pre-commit"];
+        sandbox.mh_ok(&repo, &args)
     };
     assert!(run().contains("checked"));
 
@@ -383,8 +383,8 @@ tags = "hook:pre-commit"
     sandbox.mh(&repo, &["run", "pre-commit"]).assert().failure();
     sandbox.git(&repo, &["add", "a.py"]);
 
-    let recheck = sandbox.mh_ok(&repo, &["run", "pre-commit"]);
-    let cached = sandbox.mh_ok(&repo, &["run", "pre-commit"]);
+    let recheck = sandbox.mh_ok(&repo, &["-v", "run", "pre-commit"]);
+    let cached = sandbox.mh_ok(&repo, &["-v", "run", "pre-commit"]);
 
     assert!(recheck.contains("formatter ran"), "{recheck}");
     assert!(!cached.contains("formatter ran"), "{cached}");
@@ -436,11 +436,15 @@ fn commit_msg_tasks_read_the_message_every_time() {
     sandbox.mh_ok(&repo, &["install"]);
 
     for message in ["first message", "second message"] {
-        let output = sandbox.git(
-            &repo,
-            &["commit", "--quiet", "--allow-empty", "-m", message],
-        );
-        let output = String::from_utf8(output.stderr).unwrap();
+        let assert = sandbox
+            .git_command(
+                &repo,
+                &["commit", "--quiet", "--allow-empty", "-m", message],
+            )
+            .env("MH_VERBOSE", "1")
+            .assert()
+            .success();
+        let output = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
         assert!(output.contains(message), "{output}");
     }
 }
@@ -456,7 +460,7 @@ fn pre_push_tasks_all_read_the_refs() {
     let refs = "refs/heads/a 1 refs/heads/a 0";
 
     let assert = sandbox
-        .mh(&repo, &["run", "pre-push", "--", "origin", "url"])
+        .mh(&repo, &["-v", "run", "pre-push", "--", "origin", "url"])
         .write_stdin(format!("{refs}\n"))
         .assert()
         .success();
