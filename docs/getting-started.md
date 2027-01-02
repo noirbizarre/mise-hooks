@@ -1,6 +1,6 @@
 # Get started
 
-Mise is the recommended way to install mise-hooks. Everyone who works on the project then has the same version, and
+Install mise-hooks with Mise, as a tool of your project. Everyone who works on the project then has the same version, and
 `mise install` also installs the Git hooks.
 
 ## Before you start
@@ -104,29 +104,32 @@ Run `mh uninstall`. It only removes the hooks of mise-hooks. If `mise.toml` stil
 To remove mise-hooks from a project, ask each developer to run `mh uninstall` before they delete the tool. Otherwise, their
 commits stop with [`mh: not found`](git-hooks.md#troubleshooting).
 
-## Install mise-hooks without Mise
+## Other ways to install mise-hooks with Mise
 
-Developers can also install `mh` for all their projects:
+### From crates.io
 
-```bash
-cargo install --locked mise-hooks
-```
-
-```bash
-brew install noirbizarre/homebrew-tap/mise-hooks
-```
+`github:noirbizarre/mise-hooks` downloads a binary from the GitHub release. To install the package from
+[crates.io](https://crates.io/crates/mise-hooks) instead, use the `cargo:` source:
 
 ```bash
-paru -S mise-hooks-bin  # or your AUR helper of choice
+mise use --pin cargo:mise-hooks
 ```
 
-Or download a binary for your platform from the
-[latest release](https://github.com/noirbizarre/mise-hooks/releases/latest).
+Mise then needs [Cargo](https://mise.jdx.dev/dev-tools/backends/cargo.html), and can compile mise-hooks on your computer.
 
-Then run `mh install` once in each clone. Two things differ from an installation with Mise:
+### For all your projects
+
+A developer can also install `mh` for all their projects:
+
+```bash
+mise use --global --pin github:noirbizarre/mise-hooks
+```
+
+Then run `mh install` once in each clone. Two things differ from an installation in the project:
 
 - The project does not choose the version of `mh`, so two developers can have different ones.
 - A `postinstall` hook only works for the developers who installed `mh`. The others see a warning.
 
-Mise is still required, because it runs the tasks. A developer without Mise can work on the project, but has no hooks. CI
-then finds the problems.
+## Work on the project without Mise
+
+A developer without Mise can work on the project, but has no hooks. CI then finds the problems.

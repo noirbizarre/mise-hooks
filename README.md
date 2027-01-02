@@ -40,8 +40,8 @@ Install [Mise](https://mise.jdx.dev/getting-started.html) 2026.11.2 or later and
 mise use --pin github:noirbizarre/mise-hooks
 ```
 
-You can also install it [with Cargo, Homebrew, an AUR helper or a
-binary](https://noirbizarre.github.io/mise-hooks/getting-started/#install-mise-hooks-without-mise).
+Mise can also install it [from crates.io, or for all your
+projects](https://noirbizarre.github.io/mise-hooks/getting-started/#other-ways-to-install-mise-hooks-with-mise).
 
 ## Usage
 
