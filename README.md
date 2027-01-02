@@ -13,6 +13,9 @@
     <img src="https://img.shields.io/crates/v/mise-hooks" alt="crates.io">
   </a>
   <img src="https://img.shields.io/github/v/release/noirbizarre/mise-hooks" alt="Release">
+  <a href="https://noirbizarre.github.io/mise-hooks/">
+    <img src="https://img.shields.io/badge/docs-noirbizarre.github.io-blue" alt="Documentation">
+  </a>
   <img src="https://img.shields.io/github/license/noirbizarre/mise-hooks" alt="License">
 </p>
 
@@ -218,6 +221,8 @@ uv = "latest"
 The `check-json` and `commitizen` recipes need a POSIX shell. On Windows, add `shell = "bash -c"` to these tasks.
 
 ## Documentation
+
+<https://noirbizarre.github.io/mise-hooks/>
 
 - [How it works](docs/how-it-works.md): what Mise does, what mise-hooks does, and where to declare tools
 - [Hook tags](docs/hook-tags.md): all the tags, the patterns in `sources` and the information that tasks receive
